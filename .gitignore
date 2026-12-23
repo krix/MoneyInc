@@ -1,0 +1,14 @@
+.godot/
+*.tmp
+build/
+dev/shots/
+*.blend1
+sicherung/
+spielstand/
+save*.json
+*.pck
+*.exe
+__pycache__/
+art/godot_pfad.txt
+*.log
+*.blend
