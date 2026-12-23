@@ -240,8 +240,11 @@ func _allowed(p: Vector3) -> bool:
 
 
 func _update_stack(delta: float) -> void:
-	var k := 1.0 - exp(-14.0 * delta)
+	var half := Mobile.on and cargo.size() > 24 # hohe Stapel auf dem Handy abwechselnd zur Hälfte
+	var k := 1.0 - exp(-14.0 * delta * (2.0 if half else 1.0))
 	for i in cargo.size():
+		if half and i % 2 == Engine.get_process_frames() % 2:
+			continue
 		cargo[i].visible = i < 216 # höher wird der Turm nicht
 		if i >= 216:
 			continue

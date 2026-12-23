@@ -34,6 +34,10 @@ var _cam: Camera3D
 var _rocket_view := 0.0
 var _felt := 0.0
 var _fov := 30.0
+var _spawn_wait := 0.0
+var _sort_wait := 0.0
+var _awake: Array[Item] = [] ## siehe _awake_items
+var _batch: ItemBatch
 var _zoom := 0.8
 var _focus := Vector3.ZERO
 var _shake := 0.0
@@ -96,10 +100,10 @@ func _ready() -> void:
 	_cam.position = _focus + CAM_OFFSET
 	_cam.look_at(_focus)
 	if Mobile.on:
-		var batch := ItemBatch.new()
-		batch.main = self
-		batch.process_priority = 10
-		add_child(batch)
+		_batch = ItemBatch.new()
+		_batch.main = self
+		_batch.process_priority = 10
+		add_child(_batch)
 		frame_for(get_viewport().get_visible_rect().size)
 	_make_effects()
 	Game.upgrade_bought.connect(_on_upgrade)
@@ -286,6 +290,12 @@ func use_pulse(by_hand := true) -> void:
 
 # ---------------------------------------------------------------- Schrott
 func _spawn_tick(delta: float) -> void:
+	if Mobile.on: # Nachzählen reicht auf dem Handy fünfmal pro Sekunde
+		_spawn_wait += delta
+		if _spawn_wait < 0.2:
+			return
+		delta = _spawn_wait
+		_spawn_wait = 0.0
 	var counts: Array[int] = []
 	counts.resize(Game.ZONES.size())
 	var here := current_zone()
@@ -296,7 +306,7 @@ func _spawn_tick(delta: float) -> void:
 	for z in Game.ZONES.size():
 		if not Game.zones_open[z]:
 			continue
-		_spawn[z] = minf(_spawn[z] + delta * (3.0 + 0.3 * lv), 6.0)
+		_spawn[z] = minf(_spawn[z] + delta * (3.0 + 0.3 * lv), 20.0 if Mobile.on else 6.0) # Handy zählt seltener nach
 		while _spawn[z] >= 1.0:
 			_spawn[z] -= 1.0
 			if counts[z] < (mini(85 + lv, 130) if z == here else 75):
@@ -398,9 +408,29 @@ func _flat_dist(a: Vector3, b: Vector3) -> float:
 
 func _attract(it: Item) -> void:
 	it.state = Item.State.FLYING
+	ItemBatch.dirty = true
 	it.fly_time = 0.0
 	it.vel = Vector3(randf_range(-1.5, 1.5), randf_range(3.0, 5.0), randf_range(-1.5, 1.5))
 	player.incoming += 1
+
+
+## Handy: Teile, die weit weg am Boden liegen, ruhen. Zehnmal pro Sekunde wird neu sortiert.
+func _awake_items(delta: float, hand: Vector3, reach: float) -> Array[Item]:
+	_sort_wait -= delta
+	if _sort_wait > 0.0 and not ItemBatch.dirty:
+		return _awake
+	_sort_wait = 0.1
+	ItemBatch.dirty = false
+	_awake.clear()
+	var resting: Array[Item] = []
+	for it in items:
+		if it.state == Item.State.GROUND and (absf(it.position.x - hand.x) > reach + 4.0 or absf(it.position.z - hand.z) > reach + 4.0):
+			resting.append(it)
+		else:
+			_awake.append(it)
+			ItemBatch.moving[it] = true
+	_batch.rest(resting)
+	return _awake
 
 
 func _items_tick(delta: float) -> void:
@@ -410,15 +440,16 @@ func _items_tick(delta: float) -> void:
 	var hand := player.pick_pos()
 	var gap: float = Game.VEHICLES[Game.vehicle]["pick"]
 	_pick = maxf(0.0, _pick - delta)
-	for i in range(items.size() - 1, -1, -1):
-		var it := items[i]
+	var list := _awake_items(delta, hand, reach) if Mobile.on else items
+	for i in range(list.size() - 1, -1, -1):
+		var it := list[i]
 		match it.state:
 			Item.State.FALLING:
 				it.fall(delta)
 			Item.State.GROUND:
 				if it.golden:
 					it.rotation.y += delta * 2.0
-				if _flat_dist(it.position, hand) < reach:
+				if absf(it.position.x - hand.x) < reach and _flat_dist(it.position, hand) < reach:
 					if player.free_slots() > 0:
 						if _pick <= 0.0:
 							_attract(it)
@@ -433,7 +464,9 @@ func _items_tick(delta: float) -> void:
 				it.position += it.vel * delta
 				it.rotation += it.spin * delta * 2.0
 				if to.length() < maxf(0.55, spd * delta * 1.5) or it.fly_time > 1.5:
-					items.remove_at(i)
+					list.remove_at(i)
+					if Mobile.on:
+						items.erase(it)
 					player.incoming -= 1
 					_collect(it)
 	if blocked and not _full_warned:

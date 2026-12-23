@@ -16,7 +16,7 @@
 
 **Spätspiel:** Anteile kaufen im Firmenbüro (F) dauerhafte Fähigkeiten. Raumhafen und Geheimlabor brauchen 15 und 150 Anteile. Im Raumhafen entsteht die Mondrakete, deren Bauteile über Neustarts erhalten bleiben. Meilensteine geben je +3 % Einkommen.
 
-**Handyversion:** <https://krix.github.io/MoneyInc/>, läuft auf iPhone und Android im Browser und lässt sich als App ablegen (iPhone: Safari > Teilen > Zum Home-Bildschirm, Android: Chrome > Menü > App installieren). Danach startet sie auch ohne Internet. Der Daumen lenkt überall auf dem Hof, Turbo, Puls und Upgrades haben eigene Knöpfe. Die Spielstände liegen auf dem Handy, getrennt vom PC.
+**Handyversion:** <https://krix.github.io/MoneyInc/>, läuft auf iPhone und Android im Browser und lässt sich über den Knopf „App installieren“ als App ablegen (auf dem iPhone von Hand: Safari > Teilen > Zum Home-Bildschirm, Android: Chrome > Menü > App installieren). Danach startet sie auch ohne Internet. Der Daumen lenkt überall auf dem Hof, Turbo, Puls und Upgrades haben eigene Knöpfe. Die Spielstände liegen auf dem Handy, getrennt vom PC.
 
 ## Aufbau
 - `scripts/game.gd`: Spielstand und alle Balance-Werte
@@ -55,6 +55,8 @@ godot --headless --path . --fixed-fps 60 res://dev/check_pad.tscn -- --test
 godot --headless --path . --fixed-fps 60 res://dev/check_title.tscn -- --test
 godot --path . --rendering-method gl_compatibility res://dev/check_touch.tscn -- --test --mobile
 node dev/check_web.mjs https://krix.github.io/MoneyInc/ <Bilderordner>
+node dev/check_web.mjs <Adresse> <Bilderordner> --iphone                             # wie im iPhone, mit Installationsanleitung
+node dev/check_web.mjs <Adresse> <Bilderordner> --drossel=4 --stand=dev/spaet.json   # spätes Spiel auf schwachem Handy
 godot --path . res://dev/tour.tscn -- --test --shots=<Ordner>
 ```
 Der Testfahrer nimmt auch `--shares=200` und `--parts=2`, um im Spätspiel zu beginnen.

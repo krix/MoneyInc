@@ -16,6 +16,10 @@ var _knob: Control
 var _finger := -1          ## Finger am Daumenstick
 var _origin := Vector2.ZERO
 var _point := Vector2.ZERO
+var _frames := 0
+var _text_wait := 1.0
+var _stick_shown := false
+var _age := 0.0
 var _slow := 0.0           ## Sekunden mit niedriger Bildrate
 var _on_saved: Variant     ## muss für JavaScript erhalten bleiben
 
@@ -112,6 +116,11 @@ func _flat_button(text: String, action: Callable) -> Button:
 	return b
 
 
+func toggle_menu() -> void:
+	super()
+	_tip_box.visible = not _menu.visible and _tip.text != ""
+
+
 func _toggle_panel() -> void:
 	_panel.visible = not _panel.visible
 	_layout()
@@ -174,6 +183,21 @@ func _put(c: Control, x: float, y: float, w: float, h: float) -> void:
 
 
 func refresh(delta: float) -> void:
+	_frames += 1
+	if _frames == 5: # die ersten Bilder dauern lange, bis dahin bleibt der Ladebildschirm
+		Mobile.loaded()
+	_quality(delta)
+	if get_tree().paused and _finger != -1:
+		_release()
+	if _finger != -1 or _stick_shown:
+		_stick_shown = _finger != -1
+		_knob.queue_redraw()
+	# Texte neu zu setzen ist teuer und zwölfmal pro Sekunde genug
+	_text_wait += delta
+	if _text_wait < 0.08:
+		return
+	delta = _text_wait
+	_text_wait = 0.0
 	super(delta)
 	var gain := Game.shares_on_sale()
 	_company.text = "Firmenbüro\n%d frei%s" % [Game.shares_free(), "" if gain == 0 else ", Verkauf +%d" % gain]
@@ -198,21 +222,27 @@ func refresh(delta: float) -> void:
 	if not _panel.visible:
 		_open.text = "Upgrades" if can == 0 else "Upgrades (%d)" % can
 	(_open.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = Color(0.16, 0.55, 0.28, 0.95) if can > 0 and not _panel.visible else Color(0.08, 0.09, 0.13, 0.85)
-	if get_tree().paused and _finger != -1:
-		_release()
-	_knob.queue_redraw()
-	_quality(delta)
 
 
-## Wird es ruckelig, sinkt zuerst die Auflösung der 3D-Ansicht. Die Schrift bleibt scharf.
+## Wird es ruckelig, sinkt zuerst die Auflösung der 3D-Ansicht, dann fallen die Schatten weg. Die Schrift bleibt scharf.
 func _quality(delta: float) -> void:
+	_age += delta
+	if _age < 8.0: # beim Aufbau ruckelt es immer kurz
+		return
 	var fps := Engine.get_frames_per_second()
 	_slow = clampf(_slow + (delta if fps < 45.0 else -delta), 0.0, 3.0)
 	var w := get_window()
-	if _slow >= 3.0 and Mobile.quality > 0.55:
+	if _slow < 3.0:
+		return
+	_slow = 0.0
+	if Mobile.shadows and Mobile.quality < 0.8:
+		Mobile.shadows = false
+		for sun: DirectionalLight3D in main.find_children("*", "DirectionalLight3D", true, false):
+			sun.shadow_enabled = false
+			sun.light_energy = Mobile.SUN_PLAIN
+	elif Mobile.quality > 0.55:
 		Mobile.quality -= 0.12
 		Mobile.sharpness(w)
-		_slow = 0.0
 
 
 func _current_tip() -> String:

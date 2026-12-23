@@ -1,10 +1,12 @@
-// Prüft die fertige Handyversion in Chrome: node dev/check_web.mjs <Adresse> <Bilderordner> [--drossel=4]
+// Prüft die fertige Handyversion in Chrome: node dev/check_web.mjs <Adresse> <Bilderordner> [--drossel=4] [--iphone] [--stand=dev/spaet.json]
 // Eigenes leeres Profil, echte Fingerereignisse, hochkant und quer, Speichern, Neuladen, offline.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const [url, out, ...opt] = process.argv.slice(2);
+const ios = opt.includes('--iphone');
+const stand = opt.find(o => o.startsWith('--stand='))?.slice(8); // Spielstand vorgeben, etwa dev/spaet.json
 const slow = +(opt.find(o => o.startsWith('--drossel=')) || '=1').split('=')[1];
 const chrome = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const profile = mkdtempSync(join(tmpdir(), 'moneyinc-'));
@@ -19,6 +21,8 @@ const open = new Map(), log = [];
 const send = (method, params = {}) => new Promise((ok, no) => { open.set(++id, { ok, no }); ws.send(JSON.stringify({ id, method, params })); });
 const js = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails)); return r.result.value; };
 const shot = async n => writeFileSync(join(out, `web_${n}.jpg`), Buffer.from((await js(`new Promise(r=>requestAnimationFrame(()=>r(document.getElementById('canvas').toDataURL('image/jpeg',0.9))))`)).split(',')[1], 'base64'));
+// ganze Seite samt Überlagerungen, kann bei laufendem Spiel hängen
+const full = async n => { const r = await Promise.race([send('Page.captureScreenshot'), wait(5000)]); if (r) writeFileSync(join(out, `web_${n}.jpg`), Buffer.from(r.data, 'base64')); else console.log('       kein Foto von ' + n); };
 const touch = (type, pts) => send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([i, x, y]) => ({ id: i, x, y })) });
 const tap = async (x, y) => { await touch('touchStart', [[1, x, y]]); await wait(90); await touch('touchEnd', []); await wait(400); };
 const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 3, mobile: true });
@@ -39,13 +43,28 @@ try {
   for (const d of ['Page', 'Runtime', 'Network']) await send(d + '.enable');
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await size(412, 892);
+  if (ios) await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1' });
+  else await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36' });
+  // Safari kennt die Abfrage nicht; sonst nur festhalten, dass sie käme
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: ios ? 'addEventListener("beforeinstallprompt", e => e.stopImmediatePropagation())' : 'BeforeInstallPromptEvent.prototype.prompt = function () { window.miAsked = true; return Promise.resolve(); }' });
+  if (stand) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'localStorage.setItem("moneyinc:user://save.json",' + JSON.stringify(readFileSync(stand, 'utf8')) + ')' });
   let t = Date.now();
   await send('Page.navigate', { url });
   check(await started(), 'Spiel startet');
   console.log('       Grafik:', await js('(()=>{const g=document.createElement("canvas").getContext("webgl2");const e=g.getExtension("WEBGL_debug_renderer_info");return g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()'), ' Ladezeit', Date.now() - t, 'ms');
   if (slow > 1) await send('Emulation.setCPUThrottlingRate', { rate: slow });
   await wait(1500); await shot('titel');
-  await tap(150, 468); console.log('       Hof aufgebaut nach', await playing(), 'ms'); await wait(3000); await shot('start');
+  check(await js('miCanInstall()'), 'Installieren wird angeboten');
+  await tap(200, 655); await wait(300);
+  if (ios) {
+    check(await js('document.getElementById("hilfe").classList.contains("an")'), 'Knopf „App installieren“ öffnet die Anleitung');
+    await full('hilfe');
+    await js('document.querySelector("#hilfe button").click()'); await wait(400);
+  } else check(await js('window.miAsked === true'), 'Knopf „App installieren“ ruft die Abfrage des Browsers auf');
+  await tap(150, 440);
+  check(await js('document.getElementById("laden").classList.contains("an")').catch(() => false), 'Ladebildschirm erscheint');
+  console.log('       Hof aufgebaut nach', await playing(), 'ms'); await wait(3000); await shot('start');
+  check(await js('!document.getElementById("laden").classList.contains("an")'), 'Ladebildschirm verschwindet');
   // im Kreis fahren und einsammeln
   await touch('touchStart', [[1, 200, 650]]);
   for (let i = 0; i < 90; i++) { const a = i / 7; await touch('touchMove', [[1, 200 + 60 * Math.cos(a), 650 + 60 * Math.sin(a)]]); await wait(100); if (i === 30) { console.log('       hochkant:', await fps(3)); await shot('fahrt'); } }

@@ -27,6 +27,10 @@ full.convert("RGB").save(os.path.join(OUT, "icon-rund-512.png"))
 flat = Image.new("RGBA", (180, 180), (15, 17, 25, 255))
 flat.alpha_composite(icon.resize((180, 180), Image.LANCZOS))
 flat.convert("RGB").save(os.path.join(OUT, "icon-180.png"))
+Image.open(os.path.join(ROOT, "textures_handy", "titel.png")).convert("RGB").resize((1280, 720), Image.LANCZOS).save(os.path.join(OUT, "laden.jpg"), quality=78)
+logo = Image.open(os.path.join(ROOT, "ui", "logo.png")).convert("RGBA")
+logo.thumbnail((640, 640), Image.LANCZOS)
+logo.save(os.path.join(OUT, "logo.png"), optimize=True)
 json.dump({
     "name": "MoneyInc", "short_name": "MoneyInc", "description": "Vom Schrottplatz zum Imperium", "lang": "de",
     "id": "./", "start_url": "./", "scope": "./", "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "orientation": "any",

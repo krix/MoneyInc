@@ -11,6 +11,7 @@ var _picture: TextureRect
 var _full: Button
 var _hint: Label
 var _starting := false
+var _install: Button
 
 
 func _ready() -> void:
@@ -86,6 +87,16 @@ func _mobile(v: VBoxContainer, logo: TextureRect, row: HBoxContainer) -> void:
 		b.clip_text = true
 		if b in _deletes:
 			b.custom_minimum_size.x = 104
+	_install = _button(v, "App installieren", func() -> void: JavaScriptBridge.eval("window.miInstall()"))
+	_install.focus_mode = Control.FOCUS_NONE
+	_install.custom_minimum_size = Vector2(0, 62)
+	(_install.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = Color(0.16, 0.55, 0.28, 0.95)
+	_install.visible = Mobile.can_install()
+	var clock := Timer.new() # Android meldet sich manchmal erst nach ein paar Sekunden
+	clock.wait_time = 0.5
+	clock.autostart = true
+	clock.timeout.connect(func() -> void: _install.visible = Mobile.can_install())
+	add_child(clock)
 	var fit := func() -> void:
 		var s := get_viewport_rect().size
 		var e := Mobile.insets(get_viewport())
@@ -94,7 +105,9 @@ func _mobile(v: VBoxContainer, logo: TextureRect, row: HBoxContainer) -> void:
 		v.offset_right = e.x + 20 + minf(560.0, s.x - e.x - e.z - 40)
 		v.offset_top = e.y
 		v.offset_bottom = -e.w
-		logo.custom_minimum_size.y = 250 if tall else 150
+		logo.custom_minimum_size.y = 250 if tall else 110
+		for b in _slots + _deletes:
+			b.custom_minimum_size.y = 88 if tall else 74
 	get_viewport().size_changed.connect(fit)
 	fit.call()
 
@@ -170,6 +183,9 @@ func _start(slot: int) -> void:
 	_starting = true
 	Game.start_slot(slot)
 	Sfx.play("upgrade", 1.0, -8)
+	if Mobile.web:
+		Mobile.change_scene(get_tree(), "res://scenes/main.tscn")
+		return
 	var t := create_tween()
 	t.tween_property(self, "modulate:a", 0.0, 0.25)
 	t.tween_callback(func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))

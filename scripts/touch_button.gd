@@ -8,11 +8,15 @@ var text := ""
 var ready_part := 1.0   ## 0 bis 1, wie weit die Abklingzeit vorbei ist
 var color := Color(0.25, 0.65, 0.95)
 var _down := 0.0
+var _drawn := Vector2(-1, -1)
 
 
 func _process(delta: float) -> void:
 	_down = move_toward(_down, 0.0, delta * 5.0)
-	queue_redraw()
+	var now := Vector2(_down, ready_part)
+	if now != _drawn:
+		_drawn = now
+		queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:

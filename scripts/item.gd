@@ -14,6 +14,7 @@ var state := State.FALLING
 var vel := Vector3.ZERO
 var spin := Vector3.ZERO
 var fly_time := 0.0
+var batch := 0       ## Modell und Gold als Zahl, für ItemBatch
 
 
 static func create(p_kind: String, p_value: float, p_golden := false, p_cube := false) -> Item:
@@ -25,6 +26,7 @@ static func create(p_kind: String, p_value: float, p_golden := false, p_cube := 
 	it.mesh = Shapes.item_mesh(p_kind, p_cube)
 	if p_golden:
 		it.material_override = Shapes.gold_material()
+	it.batch = it.mesh.get_instance_id() * 2 + int(p_golden)
 	it.spin = Vector3(randf_range(-5, 5), randf_range(-5, 5), randf_range(-5, 5))
 	if p_golden:
 		it.scale = Vector3.ONE * (1.12 if p_cube else 1.3)
@@ -35,12 +37,13 @@ func _enter_tree() -> void:
 	if Mobile.on: # gezeichnet wird gesammelt in ItemBatch
 		layers = 0
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ItemBatch.live[self] = true
+		ItemBatch.moving[self] = true
 
 
 func _exit_tree() -> void:
 	if Mobile.on:
-		ItemBatch.live.erase(self)
+		if not ItemBatch.moving.erase(self): # lag eben noch still
+			ItemBatch.dirty = true
 
 
 func is_cube() -> bool:

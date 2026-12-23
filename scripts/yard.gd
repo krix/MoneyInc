@@ -53,7 +53,8 @@ func _environment() -> void:
 	sun.shadow_blur = 1.4
 	sun.directional_shadow_max_distance = 85.0
 	if Mobile.on:
-		sun.light_energy = 1.05
+		sun.shadow_enabled = Mobile.shadows
+		sun.light_energy = 1.05 if Mobile.shadows else Mobile.SUN_PLAIN
 		env.ambient_light_energy = 0.95
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 		sun.directional_shadow_max_distance = 60.0
@@ -109,6 +110,8 @@ func _scatter(rng: RandomNumberGenerator, mesh: Mesh, material: Material, count:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = material
+	if Mobile.on:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
 

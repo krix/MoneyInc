@@ -240,5 +240,8 @@ func _on_sell() -> void:
 		_refresh()
 		return
 	Game.sell_company()
+	if Mobile.web:
+		Mobile.change_scene(get_tree(), "res://scenes/main.tscn")
+		return
 	get_tree().paused = false
 	get_tree().reload_current_scene()

@@ -10,6 +10,7 @@ const SHORT_SIDE := 560 ## kurze Bildschirmseite in Oberflächen-Einheiten
 static func setup(window: Window) -> void:
 	window.content_scale_size = Vector2i(SHORT_SIDE, SHORT_SIDE)
 	window.msaa_3d = Viewport.MSAA_2X
+	Engine.max_fps = 62 # mehr als 60 Bilder kosten auf schnellen Bildschirmen nur Akku
 	sharpness(window)
 	RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
@@ -17,6 +18,8 @@ static func setup(window: Window) -> void:
 
 ## Handys haben sehr viele Bildpunkte. Die 3D-Ansicht rechnet höchstens etwa 1,5 Millionen davon.
 static var quality := 1.0
+const SUN_PLAIN := 2.1 ## Sonne ohne Schatten, wirkt gleich hell wie 1,05 mit Schatten
+static var shadows := true ## fällt auf schwachen Handys weg
 
 
 static func sharpness(window: Window) -> void:
@@ -35,6 +38,25 @@ static func insets(view: Viewport) -> Vector4:
 	var p := s.split_floats(",")
 	var f := view.get_visible_rect().size.x / maxf(1.0, p[4])
 	return Vector4(p[0], p[1], p[2], p[3]) * f
+
+
+## Szenenwechsel mit Ladebildschirm. Der liegt als Webseite über dem Spiel und bewegt sich auch, während es rechnet.
+static func change_scene(tree: SceneTree, path: String) -> void:
+	if web:
+		JavaScriptBridge.eval("window.miLoading(true)")
+		tree.paused = true # bis dahin darf nichts mehr verdient werden
+		await tree.create_timer(0.35).timeout
+		tree.paused = false
+	tree.change_scene_to_file(path)
+
+
+static func loaded() -> void:
+	if web:
+		JavaScriptBridge.eval("window.miLoading(false)")
+
+
+static func can_install() -> bool:
+	return web and str(JavaScriptBridge.eval("window.miCanInstall() ? 'ja' : 'nein'")) == "ja"
 
 
 # ---------------------------------------------------------------- Spielstände
@@ -195,6 +217,8 @@ static func batch_static(root: Node3D, moving: Node3D) -> void:
 		var out := MultiMeshInstance3D.new()
 		out.multimesh = mm
 		out.material_override = key[1]
+		if (list[0] as Node3D).global_position.z < -15.5: # hinter dem Zaun fällt kein Schatten auf den Hof
+			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(out)
 
 
@@ -235,8 +259,8 @@ static func _arrays(mesh: Mesh, surface: int) -> Array:
 
 
 static func _hide(mi: MeshInstance3D) -> void:
-	mi.layers = 0
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	mi.queue_free()
 
 
 static func _bake(root: Node3D, list: Array) -> void:
@@ -285,6 +309,7 @@ static func _bake(root: Node3D, list: Array) -> void:
 	_add_merged(mesh, verts, norms, cols, c0, u1, u2, index)
 	var out := MeshInstance3D.new()
 	out.mesh = mesh
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(out)
 
 

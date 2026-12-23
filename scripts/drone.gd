@@ -16,6 +16,9 @@ func _ready() -> void:
 	var m := Shapes.model(self, "drone", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 1.25)
 	for r: Node3D in m.find_children("Rotor*", "Node3D", true, false):
 		_rotors.append(r)
+		if Mobile.on: # Rotorschatten sieht man auf dem Handy nicht
+			for g: GeometryInstance3D in [r] + r.find_children("*", "GeometryInstance3D", true, false):
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func tick(delta: float) -> void:
