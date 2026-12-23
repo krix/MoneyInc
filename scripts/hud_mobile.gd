@@ -165,7 +165,7 @@ func _layout() -> void:
 	var bar := 240.0 if tall else 320.0
 	_load_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_put(_load_bar, l if tall else (s.x - bar) / 2 - (150.0 if dock else 0.0), low - 44, bar, 40)
-	_put(_open, l if tall else right - 176, low - 118 if tall else t + 80, 176, 62)
+	_put(_open, l if tall else right - 176, low - 136 if tall else t + 80, 176, 62)
 	if dock:
 		_put(_open, right - 132, t + 80, 120, 62)
 	_open.text = "Schließen" if _panel.visible else "Upgrades"

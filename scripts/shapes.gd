@@ -13,7 +13,7 @@ const WEAR := {
 	"Yellow": 0.38, "Blue": 0.42, "Warn": 0.45, "Dark": 0.3, "Red": 0.35, "Green": 0.32, "Cream": 0.28,
 	"Steel": 0.35, "Tin": 0.35, "Iron": 0.4, "Rust": 0.8, "Copper": 0.2, "LabelRed": 0.4, "LabelTeal": 0.4,
 	"Paint": 0.5, "White": 0.36, "Titan": 0.2, "Orange": 0.38, "BattGreen": 0.28, "Board": 0.1, "Rock": 0.1, "Rubber": 0.1,
-	"Hull": 0.12, "HullOrange": 0.14, "HullTitan": 0.08,
+	"Hull": 0.12, "HullOrange": 0.14, "HullTitan": 0.08, "LabWhite": 0.06,
 }
 
 static var _mats := {}

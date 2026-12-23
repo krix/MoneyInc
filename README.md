@@ -16,6 +16,8 @@
 
 **Spätspiel:** Anteile kaufen im Firmenbüro (F) dauerhafte Fähigkeiten. Raumhafen und Geheimlabor brauchen 15 und 150 Anteile. Im Raumhafen entsteht die Mondrakete, deren Bauteile über Neustarts erhalten bleiben. Meilensteine geben je +3 % Einkommen.
 
+**Ruf:** Jeder Auftrag gibt +5 %, dazu kommt bei 10, 25, 45, 70, 100 ... Aufträgen ein Rang mit je x1,5. **Überladen** geht mit dem Magnetpuls bis zum Doppelten und hält 12 Sekunden, dann fällt der Überschuss herunter. **Lieferserie:** Wer mit dem Magnetfahrzeug alle 60 Sekunden eine mindestens halbvolle Fuhre zur Presse bringt, bekommt je Fuhre +10 % auf die Ladung, höchstens +100 %.
+
 **Handyversion:** <https://krix.github.io/MoneyInc/>, läuft auf iPhone und Android im Browser und lässt sich über den Knopf „App installieren“ als App ablegen (auf dem iPhone von Hand: Safari > Teilen > Zum Home-Bildschirm, Android: Chrome > Menü > App installieren). Danach startet sie auch ohne Internet. Der Daumen lenkt überall auf dem Hof, Turbo, Puls und Upgrades haben eigene Knöpfe. Die Spielstände liegen auf dem Handy, getrennt vom PC. Für starke Geräte gibt es auf der Startseite und im Pausenmenü „Grafik: Hoch“ (volle Auflösung, Relief, weiche Schatten, Licht wie am PC); „Automatisch“ passt sich dem Gerät an.
 
 ## Aufbau

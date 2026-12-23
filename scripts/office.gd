@@ -201,7 +201,7 @@ func _buy(id: String) -> void:
 
 
 func _refresh() -> void:
-	_head.text = "%d Anteile frei, %d insgesamt (+%d %% Einkommen, auch wenn sie ausgegeben sind)" % [Game.shares_free(), Game.shares, roundi(Game.shares * Game.SHARE_BONUS * 100)]
+	_head.text = "%d Anteile frei, %d insgesamt (Einkommen %s, auch wenn sie ausgegeben sind)" % [Game.shares_free(), Game.shares, Game.times(Game.share_mult())]
 	for id in Game.PERK_ORDER:
 		var r: Dictionary = _rows[id]
 		var p: Dictionary = Game.PERKS[id]
@@ -220,7 +220,8 @@ func _refresh() -> void:
 	else:
 		var now := 1.0 + Game.SHARE_BONUS * Game.shares
 		var then := 1.0 + Game.SHARE_BONUS * (Game.shares + gain)
-		_sale.text = "Verkauft wird alles, auch deine Fahrzeuge: Du beginnst wieder zu Fuß im Hinterhof. Du behältst Anteile, Fähigkeiten, Meilensteine und Raketenteile. Anteilsbonus: %s-fach wird %s-fach.\nNächster Anteil bei %s Umsatz." % [
+		_sale.text = "Verkauft wird alles, auch deine Fahrzeuge: Du beginnst wieder %s im Hinterhof, auch der Ruf fängt neu an. Du behältst Anteile, Fähigkeiten, Meilensteine und Raketenteile. Anteilsbonus: %s-fach wird %s-fach.\nNächster Anteil bei %s Umsatz." % [
+			"mit dem Magnetfahrzeug" if Game.perk("fleet") > 3 else "zu Fuß",
 			Game.comma("%.1f" % now), Game.comma("%.1f" % then), Game.format_money(Game.earned_for_shares(gain + 1))]
 		_sell.text = "Sicher? Noch einmal klicken" if _armed else "Verkaufen: +%d Anteile" % gain
 	var lines := PackedStringArray()

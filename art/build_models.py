@@ -1,7 +1,7 @@
 """Baut alle Modelle von MoneyInc und exportiert sie nach models/*.glb.
 Aufruf: blender --background --factory-startup --python art/build_models.py
 Koordinaten hier wie in Godot: x rechts, y oben, -z vorne."""
-import bpy, bmesh, math, os, random
+import bpy, bmesh, math, os, random, sys
 from mathutils import Matrix, Vector, Euler, noise
 from mathutils.bvhtree import BVHTree
 
@@ -26,6 +26,7 @@ MATS = {  # Farbe, metallisch, rau, Leuchten
     "Star": ((0.20, 0.55, 1.0), .2, .3, 2.2), "Plasma": ((1.0, 0.10, 0.65), .1, .3, 2.6), "Anti": ((0.45, 0.10, 1.0), .1, .2, 3.0),
     "Rock": ((0.10, 0.09, 0.12), .1, .85, 0), "Cyan": ((0.05, 0.9, 0.85), .1, .3, 2.5),
     "Skin": ((0.80, 0.45, 0.28), 0, .65, 0), "Vest": ((1.0, 0.30, 0.02), 0, .7, .12), "Jeans": ((0.05, 0.10, 0.24), 0, .9, 0), "Strip": ((0.85, 0.9, 0.75), .1, .4, .35),
+    "Vortex": ((0.32, 0.04, 0.55), 0, .5, .7), "LabWhite": ((0.70, 0.75, 0.79), .1, .35, 0), "Slime": ((0.12, 0.85, 0.22), 0, .4, 1.5), "Alien": ((0.05, 0.16, 0.07), 0, .5, 0),
     "Paint": ((0.55, 0.08, 0.05), .25, .5, 0), "Tail": ((0.9, 0.03, 0.02), 0, .3, .5),
 }
 
@@ -921,10 +922,220 @@ def early():
     export("forklift", b, f, c, *wheels)
 
 
+# ---------------------------------------------------------------- Kulissen: Geheimlabor und Raumhafen
+def lattice(p, x, z, w, y0, y1, mat, step=1.0):
+    """Gitterturm: vier Stiele mit Diagonalen."""
+    h = w / 2
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            p.box((.1, y1 - y0, .1), (x + sx * h, (y0 + y1) / 2, z + sz * h), mat, bevel=0)
+    n = int((y1 - y0) / step)
+    for i in range(n):
+        a, b, d = y0 + i * step, y0 + (i + 1) * step, 1 if i % 2 else -1
+        for s in (-1, 1):
+            p.tube([(x - h * d, a, z + h * s), (x + h * d, b, z + h * s)], .03, mat, seg=4)
+            p.tube([(x + h * s, a, z - h * d), (x + h * s, b, z + h * d)], .03, mat, seg=4)
+
+
+def places():
+    p = Part("Labwall")                                                  # Laborwand, 2 m breit, 1 m hoch (wird gestreckt)
+    p.box((1.94, .86, .16), (0, .5, 0), "LabWhite", bevel=.03)
+    p.box((2.0, .14, .3), (0, .07, 0), "Dark", bevel=.02)
+    p.box((.12, 1.0, .26), (-1, .5, 0), "Dark", bevel=.02)
+    p.box((1.94, .05, .2), (0, .955, 0), "Cyan", bevel=0)
+    for sz in (-1, 1):
+        p.box((1.5, .07, .02), (0, .62, sz * .085), "Dark", bevel=0)
+    export("labwall", p)
+
+    p = Part("Labhall")                                                  # Forschungshalle, 14 m breit
+    p.box((14, 4.6, 5), (0, 2.3, 0), "LabWhite", bevel=.12)
+    p.box((14.3, .4, 5.3), (0, .2, 0), "Dark", bevel=.05)
+    p.box((14.3, .3, 5.3), (0, 4.7, 0), "Dark", bevel=.05)
+    for x in (-5.1, 5.1):                                                # Fensterbänder, dahinter Licht
+        p.box((3.2, 1.7, .1), (x, 2.6, 2.5), "Dark", bevel=.03)
+        for k in range(3):
+            p.box((.92, 1.45, .06), (x - 1.02 + k * 1.02, 2.6, 2.56), "Cyan", bevel=0)
+        for k, h in ((-1, .55), (.2, .8), (1.1, .5)):                    # Schatten der Leute und Geräte im Fenster
+            p.box((.34, h, .03), (x + k, 1.88 + h / 2, 2.61), "Dark", bevel=0)
+            p.cyl(.13, .03, (x + k, 1.95 + h, 2.61), "Dark", (90, 0, 0), seg=12, bevel=0)
+    p.box((4.2, 3.7, .3), (0, 1.95, 2.5), "Dark", bevel=.05)              # Panzertor
+    for sx in (-1, 1):
+        p.box((1.75, 3.2, .16), (sx * .9, 1.8, 2.68), "Steel", bevel=.05)
+        p.box((1.3, .5, .06), (sx * .9, 2.6, 2.78), "HullTitan", bevel=.03)
+        for k in range(5):
+            p.box((.2, .34, .04), (sx * (.2 + k * .34), .55, 2.78), "Warn" if k % 2 else "Dark", (0, 0, -28), 0)
+        p.cyl(.12, .2, (sx * 2.35, 3.6, 2.6), "Beacon", (90, 0, 0), seg=14)
+    p.box((.08, 3.2, .2), (0, 1.8, 2.7), "Red", bevel=0)
+    for x in (-5.4, -3.2, 3.4, 5.6):                                     # Dach: Lüfter und Rohre
+        p.cyl(.62, .5, (x, 5.05, -.6), "Steel", seg=20)
+        p.cyl(.5, .06, (x, 5.32, -.6), "Dark", seg=20, bevel=0)
+        p.box((.9, .03, .12), (x, 5.37, -.6), "Steel", (0, x * 40, 0), 0)
+    p.tube([(-6.6, 4.9, 1.2), (6.6, 4.9, 1.2), (6.6, 4.9, -1.6)], .14, "Copper", seg=10)
+    p.tube([(-6.6, 4.9, 1.6), (6.9, 4.9, 1.6)], .1, "Steel", seg=10)
+    p.cyl(1.25, .9, (0, 5.2, -.4), "LabWhite", r2=.9, seg=28)             # Kuppel mit leuchtendem Spalt
+    p.cyl(1.0, .16, (0, 5.7, -.4), "Plasma", seg=28, bevel=0)
+    p.cyl(.95, .4, (0, 5.95, -.4), "Dark", r2=.3, seg=28)
+    export("labhall", p)
+
+    p = Part("Portal")                                                   # Portalring auf einem Podest
+    p.cyl(2.6, .35, (0, .17, 0), "Dark", seg=36, bevel=.06)
+    p.cyl(2.2, .2, (0, .42, 0), "LabWhite", seg=36, bevel=.05)
+    p.ring(2.4, .05, (0, .38, 0), "Cyan", n=40, seg=6)
+    p.ring(2.0, .28, (0, 2.9, 0), "HullTitan", (90, 0, 0), 40, 12)
+    p.ring(1.7, .07, (0, 2.9, .12), "Cyan", (90, 0, 0), 40, 6)
+    p.cyl(1.66, .05, (0, 2.9, 0), "Vortex", (90, 0, 0), seg=36, bevel=0)
+    for r in (.5, .95, 1.35):                                            # Wirbel
+        p.ring(r, .045, (r * .08, 2.9, .05), "Anti", (90, 0, 0), 30, 5)
+    for i in range(8):
+        a = i * math.tau / 8 + .2
+        p.box((.5, .8, .74), (math.cos(a) * 2.02, 2.9 + math.sin(a) * 2.02, 0), "Dark", (0, 0, math.degrees(a)), .06)
+        p.box((.2, .3, .78), (math.cos(a) * 2.1, 2.9 + math.sin(a) * 2.1, 0), "Copper", (0, 0, math.degrees(a)), .03)
+    for sx in (-1, 1):
+        p.box((.5, 1.9, 1.1), (sx * 2.15, 1.2, 0), "LabWhite", (0, 0, sx * -14), .08)
+        p.tube([(sx * 2.3, .4, .5), (sx * 3.0, .15, .8), (sx * 3.4, .12, .2), (sx * 3.6, .12, -1.2)], .13, "Rubber")
+    export("portal", p)
+
+    p = Part("Specimen")                                                 # Tank mit Außerirdischem vor leuchtender Rückwand
+    p.cyl(1.05, .8, (0, .4, 0), "Dark", seg=28, bevel=.07)
+    p.cyl(1.05, .55, (0, 4.0, 0), "Dark", seg=28, bevel=.07)
+    p.cyl(.5, .3, (0, 4.4, 0), "Steel", seg=18)
+    pts = [(math.cos(math.radians(a)) * .82, math.sin(math.radians(a)) * .82) for a in range(155, 296, 14)]
+    pts2 = [(x * .93, y * .93) for x, y in reversed(pts)]
+    p.poly(pts + pts2, 2.95, (0, 2.27, 0), "Slime", (90, 0, 0), 0)
+    p.cyl(.86, .05, (0, .84, 0), "Slime", seg=24, bevel=0)
+    for a in (150, 185, 225, 265, 300):
+        p.cyl(.05, 2.95, (math.cos(math.radians(a)) * .95, 2.27, -math.sin(math.radians(a)) * -.95), "Steel", seg=8, bevel=0)
+    t = bmesh.new()                                                      # großer Kopf, schmaler Körper
+    bmesh.ops.create_uvsphere(t, u_segments=18, v_segments=12, radius=.36)
+    for v in t.verts:
+        v.co.y *= 1.2
+        if v.co.y < 0:
+            v.co.x *= 1 + v.co.y * 1.1
+            v.co.z *= 1 + v.co.y * 1.1
+    p._add(t, "Alien", (0, 2.85, .05), (12, 0, 0))
+    for sx in (-1, 1):
+        p.cyl(.1, .05, (sx * .15, 2.8, .36), "Cyan", (80, sx * 25, sx * 30), seg=12, bevel=0)
+        p.tube([(sx * .16, 2.2, .05), (sx * .36, 1.85, .1), (sx * .3, 1.45, .22)], .05, "Alien", seg=7)
+        p.tube([(sx * .1, 1.6, .05), (sx * .17, 1.25, .12), (sx * .13, .95, .02)], .06, "Alien", seg=7)
+    p.cyl(.13, .85, (0, 1.95, .05), "Alien", r2=.2, seg=12, bevel=.05)
+    p.cyl(.06, .3, (0, 2.45, .05), "Alien", seg=8, bevel=0)
+    p.tube([(0, 3.75, 0), (.1, 3.5, .0), (0, 3.25, -.05)], .035, "Rubber", seg=6)
+    p.box((.6, .4, .1), (0, .45, 1.03), "LabWhite", bevel=.02)
+    p.box((.4, .2, .04), (0, .48, 1.09), "Cyan", bevel=0)
+    export("specimen", p)
+
+    p = Part("Console")                                                  # Schaltpult mit Bildschirmen, Blick nach +z
+    p.box((2.3, .75, .55), (0, .4, 0), "LabWhite", bevel=.05)
+    p.box((2.4, .08, .8), (0, .82, .08), "Dark", (12, 0, 0), .02)
+    for i, m in enumerate(("Cyan", "Slime", "Cyan")):
+        p.box((.7, .5, .07), (-.77 + i * .77, 1.3, -.12), "Dark", (-12, 0, 0), .02)
+        p.box((.6, .4, .03), (-.77 + i * .77, 1.305, -.075), m, (-12, 0, 0), 0)
+    for i in range(9):
+        p.box((.09, .05, .09), (-.9 + i * .22, .89, .2 + .12 * (i % 2)), ("Red", "Warn", "Cyan")[i % 3], (12, 0, 0), 0)
+    export("console", p)
+
+    p = Part("Server")                                                   # Serverschrank
+    p.box((1.0, 2.1, .7), (0, 1.05, 0), "Dark", bevel=.04)
+    rng = random.Random(3)
+    for i in range(8):
+        p.box((.84, .17, .04), (0, .3 + i * .22, .36), "HullTitan", bevel=0)
+        for k in range(4):
+            p.box((.05, .05, .02), (-.3 + k * .1, .3 + i * .22, .39), rng.choice(("Cyan", "Slime", "Beacon")), bevel=0)
+    export("server", p)
+
+    p = Part("Robotarm")
+    p.cyl(.75, .4, (0, .2, 0), "Dark", seg=24)
+    p.cyl(.5, .6, (0, .65, 0), "Orange", seg=24)
+    p.box((.42, 2.2, .5), (0, 1.9, -.25), "Orange", (-14, 0, 0), .08)
+    p.cyl(.36, .6, (0, 2.95, -.5), "Dark", (0, 0, 90), seg=20)
+    p.box((.34, .4, 2.0), (0, 3.15, .45), "Orange", (12, 0, 0), .07)
+    p.cyl(.24, .46, (0, 2.95, 1.42), "Dark", (0, 0, 90), seg=16)
+    p.cyl(.12, .6, (0, 2.6, 1.45), "Steel", seg=12)
+    for sx in (-1, 1):
+        p.box((.07, .45, .14), (sx * .15, 2.12, 1.45), "Steel", (0, 0, sx * 10), .02)
+    p.tube([(.25, .9, -.1), (.36, 1.9, -.5), (.3, 3.0, -.7), (.24, 3.4, .2)], .05, "Rubber", seg=7)
+    export("robotarm", p)
+
+    # ---- Raumhafen
+    p = Part("Portwall")                                                 # 2 m breit, 1 m hoch
+    p.box((1.96, .84, .12), (0, .5, 0), "Hull", bevel=.02)
+    p.box((1.97, .2, .14), (0, .66, 0), "HullOrange", bevel=0)
+    p.box((2.0, .12, .3), (0, .06, 0), "Dark", bevel=.02)
+    p.box((.12, 1.0, .22), (-1, .5, 0), "Steel", bevel=.02)
+    p.box((.14, .06, .24), (-1, 1.02, 0), "Lamp", bevel=0)
+    export("portwall", p)
+
+    p = Part("Tower")                                                    # Kontrollturm
+    p.box((4.6, 1.8, 3.6), (0, .9, 0), "Hull", bevel=.1)
+    for k in range(4):
+        p.box((.8, .7, .06), (-1.5 + k, 1.05, 1.81), "Glass", bevel=0)
+    p.cyl(1.15, 7.0, (0, 4.8, 0), "Hull", r2=.85, seg=28, bevel=.04)
+    for y in (3.4, 5.6):
+        p.cyl(1.12 - (y - 3.4) * .045, .3, (0, y, 0), "HullOrange", seg=28, bevel=0)
+    p.cyl(1.2, .7, (0, 8.4, 0), "Dark", r2=2.0, seg=16)
+    p.cyl(1.95, 1.3, (0, 9.4, 0), "Glass", r2=2.35, seg=16, bevel=0)
+    for i in range(16):
+        a = (i + .0) * math.tau / 16
+        p.tube([(math.cos(a) * 1.98, 8.75, math.sin(a) * 1.98), (math.cos(a) * 2.38, 10.05, math.sin(a) * 2.38)], .05, "Dark", seg=5)
+    p.cyl(2.5, .25, (0, 10.15, 0), "Hull", seg=16, bevel=.05)
+    p.cyl(1.0, .4, (0, 10.45, 0), "Dark", seg=16)
+    p.box((1.7, .5, .12), (.2, 11.0, 0), "HullOrange", (0, 35, 0), .03)
+    p.cyl(.05, 1.8, (-.6, 11.4, 0), "Steel", seg=6, bevel=0)
+    p.cyl(.13, .2, (-.6, 12.3, 0), "Beacon", seg=10)
+    export("tower", p)
+
+    p = Part("Shuttle")                                                  # Raumfähre auf der Rampe, daneben der Startturm
+    p.box((8.4, .7, 6.0), (-.6, .35, 0), "Dark", bevel=.1)
+    p.box((8.5, .16, 6.1), (-.6, .5, 0), "Warn", bevel=0)
+    p.cyl(.98, 8.0, (0, 5.4, -.6), "HullOrange", seg=32, bevel=.05)       # Außentank
+    p.cyl(.98, 1.9, (0, 10.3, -.6), "HullOrange", r2=.1, seg=32, bevel=.04)
+    for sx in (-1, 1):                                                   # Feststoffraketen
+        p.cyl(.44, 7.6, (sx * 1.45, 5.0, -.6), "Hull", seg=22, bevel=.03)
+        p.cyl(.44, .9, (sx * 1.45, 9.25, -.6), "Hull", r2=.06, seg=22, bevel=.02)
+        p.cyl(.46, .25, (sx * 1.45, 7.7, -.6), "Dark", seg=22, bevel=0)
+        p.cyl(.5, .5, (sx * 1.45, 1.0, -.6), "Dark", r2=.36, seg=22)
+    p.cyl(.68, 4.8, (0, 4.7, .95), "Hull", seg=24, bevel=.05)             # Fähre
+    p.cyl(.68, 1.5, (0, 7.85, .95), "Hull", r2=.22, seg=24, bevel=.05)
+    p.cyl(.24, .2, (0, 8.65, .95), "Dark", r2=.1, seg=16)
+    p.box((.62, .3, .1), (0, 7.75, 1.42), "Glass", (-18, 0, 0), .03)
+    for sx in (-1, 1):
+        p.poly([(0, 0), (sx * 1.75, 0), (sx * 1.75, .5), (sx * .75, 2.4), (0, 3.6)][::sx], .13, (sx * .55, 2.2, .85), "Hull", bevel=.03)
+        p.box((1.6, .22, .16), (sx * 1.45, 2.25, .85), "Dark", bevel=.02)
+        p.cyl(.24, .7, (sx * .34, 2.3, 1.35), "Hull", r2=.18, seg=14)
+    p.poly([(0, 0), (1.35, -.25), (1.35, .45), (.0, 1.9)], .12, (0, 2.5, 1.55), "Hull", (0, -90, 0), .03)
+    for x, z in ((0, 1.25), (-.3, .8), (.3, .8)):
+        p.cyl(.27, .55, (x, 1.95, z), "Steel", r2=.14, seg=16)
+    lattice(p, -3.6, -.4, 1.3, .7, 12.7, "Red")
+    for y in (3.4, 5.8, 8.2, 10.6):
+        p.box((1.5, .08, 1.5), (-3.6, y, -.4), "Dark", bevel=0)
+    for y, l in ((8.3, 2.4), (5.9, 2.2)):
+        p.box((l, .3, .5), (-3.0 + l / 2, y, -.2), "Steel", bevel=.03)
+    p.box((.2, .2, 2.4), (-3.6, 12.8, .4), "Red", bevel=.02)
+    p.cyl(.12, .3, (-3.6, 13.1, -.4), "Beacon", seg=10)
+    export("shuttle", p)
+
+    p = Part("Hangar")                                                   # Tonnendach, offenes Tor nach +z mit Licht
+    out, inn = arc(3.6, 0, 180, 22), arc(3.35, 180, 0, 22)
+    p.poly(out + inn, 6.0, (0, .3, 0), "Hull", bevel=0)
+    for z in (-2.9, -1.45, 0, 1.45, 2.95):
+        p.poly(arc(3.72, 0, 180, 22) + arc(3.55, 180, 0, 22), .22, (0, .3, z), "HullOrange", bevel=0)
+    p.poly(arc(3.4, 0, 180, 22), .15, (0, .3, -2.8), "Dark", bevel=0)
+    p.box((7.6, .3, 6.4), (0, .15, 0), "Dark", bevel=.04)
+    for x in (-1.8, 0, 1.8):
+        p.box((.3, .08, 4.6), (x, 3.0 - abs(x) * .35, 0), "Lamp", bevel=0)
+    p.cyl(.75, 3.4, (0, 1.35, .4), "Hull", (90, 0, 0), r2=.35, seg=22, bevel=.05)  # kleines Raumschiff
+    p.poly([(-2.1, 0), (2.1, 0), (.5, 2.0), (-.5, 2.0)], .12, (0, 1.15, -.9), "HullOrange", (90, 0, 0), .03)
+    p.box((.6, .3, .8), (0, 1.85, .8), "Glass", bevel=.1)
+    export("hangar", p)
+
+
 os.makedirs(OUT, exist_ok=True)
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
-truck(); press(); shop(); scrap(); decor(); extra(); late(); early()
+if "--nur-kulissen" in sys.argv: # schnelle Probe, lässt die Arbeitsdatei in Ruhe
+    places()
+    sys.exit()
+truck(); press(); shop(); scrap(); decor(); extra(); late(); early(); places()
 # Für die Arbeitsdatei nebeneinander aufstellen (nur per Sammlung, Exporte sind schon fertig)
 x = 0.0
 for c in bpy.context.scene.collection.children:

@@ -122,22 +122,34 @@ func _fence() -> void:
 	var rusty: Array[Color] = [Color(0.42, 0.20, 0.12), Color(0.36, 0.38, 0.38), Color(0.22, 0.32, 0.33), Color(0.50, 0.30, 0.15)]
 	var harbor: Array[Color] = [Color(0.20, 0.28, 0.36), Color(0.45, 0.47, 0.48), Color(0.24, 0.34, 0.42)]
 	# Rückseite hoch, Seiten zur Kamera und Zwischenzäune niedrig, damit nichts verdeckt wird
-	var port: Array[Color] = [Color(0.62, 0.64, 0.66), Color(0.55, 0.57, 0.60), Color(0.62, 0.30, 0.12)]
-	var lab: Array[Color] = [Color(0.10, 0.12, 0.20), Color(0.14, 0.16, 0.26), Color(0.08, 0.24, 0.28)]
 	_fence_x(rng, -20.6, 53.6, -15.0, 2.4, rusty)
 	_fence_x(rng, -20.6, 53.6, 15.0, 0.7, rusty)
 	_fence_x(rng, -53.6, -20.6, -15.0, 2.4, harbor)
 	_fence_x(rng, -53.6, -20.6, 15.0, 0.7, harbor)
-	_fence_x(rng, 53.6, 86, -15.0, 2.4, port)
-	_fence_x(rng, 53.6, 86, 15.0, 0.7, port)
-	_fence_x(rng, -86, -53.6, -15.0, 2.4, lab)
-	_fence_x(rng, -86, -53.6, 15.0, 0.7, lab)
-	_fence_z(rng, 86.0, 0.7, port, false)
-	_fence_z(rng, -86.0, 2.4, lab, false)
 	_fence_z(rng, 20.6, 0.9, rusty, true)
 	_fence_z(rng, -20.6, 0.9, rusty, true)
-	_fence_z(rng, 53.6, 0.9, port, true)
-	_fence_z(rng, -53.6, 0.9, lab, true)
+	# Raumhafen und Geheimlabor haben eigene Wände
+	_wall_x("portwall", 53.8, -15.0, 1.25)
+	_wall_x("portwall", 53.8, 15.0, 0.6)
+	_wall_z("portwall", 86.0, 0.6, false)
+	_wall_z("portwall", 53.6, 0.9, true)
+	_wall_x("labwall", -85.8, -15.0, 1.7)
+	_wall_x("labwall", -85.8, 15.0, 0.6)
+	_wall_z("labwall", -86.0, 1.7, false)
+	_wall_z("labwall", -53.6, 0.9, true)
+
+
+## 32 m Wand aus 2 m breiten Teilen.
+func _wall_x(id: String, from: float, z: float, h: float) -> void:
+	for i in 16:
+		Shapes.model(self, id, Vector3(from + 1.0 + i * 2.0, 0, z), Vector3.ZERO, Vector3(1, h, 1))
+
+
+func _wall_z(id: String, x: float, h: float, gate: bool) -> void:
+	for i in 15:
+		var z := -14.0 + i * 2.0
+		if not gate or absf(z) > 3.5:
+			Shapes.model(self, id, Vector3(x, 0, z), Vector3(0, 90, 0), Vector3(1, h, 1))
 
 
 func _fence_x(rng: RandomNumberGenerator, from: float, to: float, z: float, h: float, colors: Array[Color]) -> void:
@@ -203,29 +215,8 @@ func _decor() -> void:
 			Shapes.model(self, "container", Vector3(-50.0 + i * 5.0, h * 2.13, -17.6 + rng.randf_range(-.2, .2)), Vector3(0, rng.randf_range(-3, 3), 0), Vector3.ONE, cc[rng.randi() % 5])
 	for i in 4:
 		Shapes.model(self, "tank", Vector3(-48.0 + i * 7.5, 0, -24.0 - (i % 2) * 2.0), Vector3.ZERO, Vector3.ONE * (1.0 + 0.15 * (i % 2)), Color(0.55, 0.56, 0.54) if i % 2 else Color(0.48, 0.30, 0.18))
-	# Raumhafen: Schüsseln, Tanks, Raketenteile
-	for i in 3:
-		Shapes.model(self, "dish", Vector3(60.0 + i * 9.0, 0, -19.5 - (i % 2) * 2.0), Vector3(0, -20 + i * 25, 0), Vector3.ONE * (1.2 + 0.3 * (i % 2)))
-		Shapes.model(self, "tank", Vector3(64.5 + i * 9.0, 0, -25.0), Vector3.ZERO, Vector3.ONE * 1.1, Color(0.70, 0.71, 0.72))
-	for i in 5:
-		Shapes.model(self, "stage", Vector3(56.5 + i * 6.5, 0, -18.0 - rng.randf() * 1.5), Vector3(0, rng.randf_range(-25, 25), 0))
-	# Geheimlabor: leuchtende Röhren und ein halb verdecktes UFO
-	var glow: Array[Color] = [Color(0.1, 0.9, 0.8), Color(0.9, 0.15, 0.7), Color(0.45, 0.2, 1.0)]
-	for i in 7:
-		var tube := Shapes.model(self, "tube", Vector3(-83.0 + i * 4.6, 0, -17.6 - (i % 2) * 1.8), Vector3(0, i * 50, 0))
-		var core := Shapes.mat(glow[i % 3], 0.0, 0.3, 2.2)
-		for mi: MeshInstance3D in tube.find_children("*", "MeshInstance3D", true, false):
-			for k in mi.mesh.get_surface_count():
-				if mi.mesh.surface_get_material(k).resource_name == "Paint":
-					mi.set_surface_override_material(k, core)
-		if i % 2 == 0:
-			var l := OmniLight3D.new()
-			l.position = Vector3(-83.0 + i * 4.6, 2.6, -15.0)
-			l.light_color = glow[i % 3]
-			l.light_energy = 3.0
-			l.omni_range = 9.0
-			add_child(l)
-	Shapes.model(self, "ufo", Vector3(-71, 2.2, -24), Vector3(12, 0, -8), Vector3.ONE * 2.4)
+	_spaceport()
+	_lab()
 	Shapes.add(self, Shapes.cyl(1.1, 11.0, 0.8, 24), Shapes.worn(Color(0.45, 0.22, 0.15), 0.0, 0.9, 0.6, false), Vector3(-37, 5.5, -29))
 	_smoke(Vector3(-37, 11.2, -29))
 	# Laternen
@@ -239,6 +230,49 @@ func _decor() -> void:
 		l.light_energy = 2.2
 		l.omni_range = 9.0
 		add_child(l)
+
+
+func _spaceport() -> void:
+	Shapes.model(self, "tower", Vector3(58.5, 0, -19.5), Vector3(0, 12, 0))
+	Shapes.model(self, "hangar", Vector3(67.0, 0, -19.6))
+	Shapes.model(self, "shuttle", Vector3(77.5, 0, -20.0), Vector3(0, 8, 0))
+	Shapes.model(self, "dish", Vector3(85.5, 0, -19.0), Vector3(0, 25, 0), Vector3.ONE * 1.1)
+	for i in 3:
+		Shapes.model(self, "tank", Vector3(60.0 + i * 6.5, 0, -28.0), Vector3.ZERO, Vector3.ONE * 1.1, Color(0.70, 0.71, 0.72))
+	_sign("RAUMHAFEN", Vector3(67.0, 4.75, -16.3), 150, Color(0.75, 0.9, 1.0))
+
+
+func _lab() -> void:
+	Shapes.model(self, "labhall", Vector3(-73.5, 0, -20.2))
+	Shapes.model(self, "portal", Vector3(-61.5, 0, -19.6), Vector3(0, 20, 0), Vector3.ONE * 1.15)
+	for s: Array in [[Vector3(-83.6, 0, -17.4), 15], [Vector3(-56.4, 0, -17.2), 20], [Vector3(-88.4, 0, -10.5), 50], [Vector3(-88.4, 0, -7.4), 50], [Vector3(-88.4, 0, 9.0), 50]]:
+		Shapes.model(self, "specimen", s[0], Vector3(0, s[1], 0))
+	# Links hinter der Wand wird ein UFO zerlegt
+	Shapes.model(self, "ufo", Vector3(-92.0, 0.5, 1.0), Vector3(6, 20, -5), Vector3.ONE * 1.5)
+	Shapes.model(self, "robotarm", Vector3(-88.6, 0, -2.9), Vector3(0, -40, 0), Vector3.ONE * 1.2)
+	Shapes.model(self, "robotarm", Vector3(-88.6, 0, 5.2), Vector3(0, -140, 0), Vector3.ONE * 1.2)
+	for i in 3:
+		Shapes.model(self, "server", Vector3(-68.0 + i * 1.05, 0, -14.6))
+		Shapes.model(self, "server", Vector3(-85.55, 0, 2.0 + i * 1.05), Vector3(0, 90, 0))
+	for x: float in [-83.0, -80.2, -60.5, -57.7]:
+		Shapes.model(self, "console", Vector3(x, 0, -14.55))
+	for z: float in [-9.0, 9.5]:
+		Shapes.model(self, "console", Vector3(-85.5, 0, z), Vector3(0, 90, 0))
+	_sign("SEKTOR 51", Vector3(-73.5, 4.15, -17.45), 120, Color(1.0, 0.35, 0.3))
+	for l: Array in [[Vector3(-83.0, 3.0, -14.5), Color(0.15, 1.0, 0.35)], [Vector3(-73.5, 3.2, -14.5), Color(0.2, 0.9, 1.0)], [Vector3(-61.5, 3.4, -15.0), Color(1.0, 0.2, 0.75)], [Vector3(-85.0, 3.0, 2.0), Color(0.2, 0.9, 1.0)]]:
+		var o := OmniLight3D.new()
+		o.position = l[0]
+		o.light_color = l[1]
+		o.light_energy = 2.6
+		o.omni_range = 9.0
+		add_child(o)
+
+
+## Leuchtschrift, die fest an einer Wand hängt.
+func _sign(text: String, pos: Vector3, size: int, color: Color) -> void:
+	var l := Shapes.label(self, text, pos, size, color)
+	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	l.no_depth_test = false
 
 
 func _tire() -> TorusMesh:

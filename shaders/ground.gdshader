@@ -6,6 +6,7 @@ uniform sampler2D conc : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D conc_n : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D mask_tex : filter_linear_mipmap, repeat_enable;
 varying vec2 p;
+#include "res://shaders/plaetze.gdshaderinc"
 
 void vertex() {
 	p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
@@ -34,7 +35,7 @@ void fragment() {
 	float port = smoothstep(52.5, 55.0, p.x);
 	float lab = smoothstep(-53.0, -54.2, p.x);
 	d.rgb = mix(d.rgb, vec3(dot(d.rgb, vec3(0.33))) * vec3(0.92, 0.96, 1.12) * 1.25, port);
-	float big = step(p.x, -20.3);
+	float big = max(step(p.x, -20.3), step(53.6, p.x));
 	vec2 size = mix(vec2(2.0), vec2(4.0), big);
 	vec2 cell = floor(p / size);
 	vec2 f = abs(fract(p / size) - 0.5) * size;
@@ -42,8 +43,7 @@ void fragment() {
 	c.rgb *= 0.84 + 0.32 * fract(sin(dot(cell, vec2(12.9, 78.2))) * 437.5);
 	c.rgb *= 1.0 - 0.7 * joint;
 	float area = max(rect(p, vec2(0.0, -5.0), vec2(11.5, 4.2)), rect(p, vec2(-70.0, 0.0), vec2(49.6, 34.0)));
-	area = max(area, rect(p, vec2(66.8, -6.0), vec2(11.5, 4.2)));
-	area = max(area, 6.0 - length(p - vec2(79.5, -9.0)));
+	area = max(area, rect(p, vec2(72.0, -8.0), vec2(18.4, 24.0)));
 	// ausgefranster Rand: Erde liegt zuerst in den Fugen
 	float con = smoothstep(-0.1, 0.25, area + (micro.r - 0.5) * 2.2 - joint * 0.5 - (d.a - 0.5) * 0.7);
 
@@ -59,11 +59,13 @@ void fragment() {
 	col = mix(col, vec3(0.03, 0.032, 0.035), pool * 0.7);
 	rough = mix(mix(rough, 0.5, wet), 0.04, pool);
 	nrm *= 1.0 - pool;
-	col = mix(col, col * vec3(0.42, 0.45, 0.60), lab);
+	vec3 glow = vec3(0.0);
+	places(p, lab, port, micro.r, joint, cell, col, rough, glow);
+	nrm *= 1.0 - 0.8 * lab;
 	ALBEDO = col;
 	// im Labor leuchten die Fugen
 	float pulse = 0.55 + 0.45 * sin(TIME * 1.6 + cell.x * 0.9 + cell.y * 1.7);
-	EMISSION = vec3(0.05, 0.75, 0.9) * joint * lab * con * pulse * 0.9;
+	EMISSION = vec3(0.05, 0.75, 0.9) * joint * lab * con * pulse * 0.9 + glow;
 	ROUGHNESS = rough;
 	SPECULAR = 0.5;
 	vec3 wn = normalize(vec3(nrm.x * 1.3, 0.5, -nrm.y * 1.3));

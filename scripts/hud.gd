@@ -28,6 +28,7 @@ var _money: Label
 var _shown := 0.0
 var _load_bar: ProgressBar
 var _load_label: Label
+var _series: Label ## Lieferserie, über der Ladung
 var _combo: Label
 var _tip: Label
 var _tip_box: PanelContainer
@@ -125,6 +126,11 @@ func _ready() -> void:
 	_load_bar.add_theme_stylebox_override("background", _style(Color(0.08, 0.09, 0.13, 0.82), 10, 0))
 	_load_bar.add_theme_stylebox_override("fill", _style(Color(0.25, 0.65, 0.95), 10, 0))
 	root.add_child(_load_bar)
+	_series = _label(_load_bar, 16, Color.WHITE)
+	_series.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_series.offset_top = -26
+	_series.offset_bottom = -3
+	_series.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_load_label = _label(_load_bar, 21, Color.WHITE)
 	_load_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_load_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -240,13 +246,13 @@ func refresh(delta: float) -> void:
 	var count: int = main.player.cargo.size()
 	var combo: int = main.combo
 	var combo_left: float = main.combo_left
-	_info.text = "%s pro Sekunde\nRuf %d (+%d %%)" % [Game.format_money(main.income), Game.reputation, roundi(Game.reputation * Game.REP_BONUS * 100)]
+	_info.text = "%s pro Sekunde\nRuf %d/%d (%s)" % [Game.format_money(main.income), Game.reputation, Game.rep_needed(Game.rep_rank() + 1), Game.times(Game.rep_mult())]
 	if Game.shares > 0:
-		_info.text += "   Anteile %d (+%d %%)" % [Game.shares, roundi(Game.shares * Game.SHARE_BONUS * 100)]
+		_info.text += "   Anteile %d (%s)" % [Game.shares, Game.times(Game.share_mult())]
 	var o: Dictionary = main.order
 	var k: Dictionary = Game.SCRAP[o["kind"]]
 	_order_box.visible = Game.tutorial_step > 1
-	_order.text = "[b]Auftrag[/b]\n[color=#%s]%s-Würfel  %d / %d[/color]\nLohn [color=#ffdb5a]%s[/color] und +5 %% Ruf" % [
+	_order.text = "[b]Auftrag[/b]\n[color=#%s]%s-Würfel  %d / %d[/color]\nLohn [color=#ffdb5a]%s[/color] und +1 Ruf" % [
 		(k["color"] as Color).to_html(false), k["name"], o["have"], o["need"], Game.format_money(o["reward"])]
 	var gain := Game.shares_on_sale()
 	_company.visible = gain > 0 or Game.shares > 0
@@ -276,8 +282,12 @@ func refresh(delta: float) -> void:
 	var cap := Game.capacity()
 	_load_bar.max_value = cap
 	_load_bar.value = count
-	_load_label.text = ("Überladen! %d / %d" % [count, cap]) if count > cap else "Voll! Ab zur Presse" if count >= cap else "Ladung %d / %d" % [count, cap]
+	_load_label.text = ("Überladen! %d / %d   %d s" % [count, cap, ceili(main.over_left)]) if count > cap else "Voll! Ab zur Presse" if count >= cap else "Ladung %d / %d" % [count, cap]
 	(_load_bar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = Color(0.9, 0.35, 0.22) if count >= cap else Color(0.25, 0.65, 0.95)
+	_series.visible = main.series > 0
+	if _series.visible:
+		_series.text = "Lieferserie %d   +%d %%   noch %d s" % [main.series, roundi(main.series_bonus() * 100), ceili(main.series_left)]
+		_series.modulate = Color(1.0, 0.6, 0.45) if main.series_left < 15.0 else Color.WHITE
 	_combo.visible = combo >= 5
 	if _combo.visible:
 		_combo.text = "Combo %d   +%d %%" % [combo, mini(combo, Game.combo_cap()) * 2]

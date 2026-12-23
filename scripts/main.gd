@@ -34,6 +34,11 @@ var _cam: Camera3D
 var _rocket_view := 0.0
 var _felt := 0.0
 var _fov := 30.0
+var over_left := Game.OVER_TIME ## Restzeit einer überladenen Fuhre
+var series := 0            ## Lieferserie: zügige Fuhren zur Presse hintereinander
+var series_left := 0.0
+var _unloading := false
+var _series_told := false
 var _spawn_wait := 0.0
 var _sort_wait := 0.0
 var _awake: Array[Item] = [] ## siehe _awake_items
@@ -230,6 +235,7 @@ func _process(delta: float) -> void:
 	_spawn_tick(delta)
 	_items_tick(delta)
 	_wreck_tick(delta)
+	_load_tick(delta)
 	for st in stations:
 		st["press"].update_zone(player.position, delta)
 		st["shop"].update_zone(player.position, delta)
@@ -278,14 +284,88 @@ func use_pulse(by_hand := true) -> void:
 			Sfx.play("full", 1.0, -10)
 			_popup("Die Presse stört den Puls", player.position + Vector3.UP * 3.0, Color(1.0, 0.6, 0.45), 80)
 		return
+	if player.cargo.size() + player.incoming >= Game.capacity(): # überladen geht, aber nur aus einer nicht vollen Fuhre
+		if by_hand:
+			Sfx.play("full", 1.0, -10)
+			_popup("Voll! Erst zur Presse", player.position + Vector3.UP * 3.0, Color(1.0, 0.6, 0.45), 80)
+		return
 	pulse_wait = Game.pulse_cooldown()
 	Sfx.play("pulse", 1.0, -4)
 	_shake = maxf(_shake, 0.2)
 	_pulse_t = 0.0
 	var reach := Game.magnet_range() * 3.0
+	var found: Array[Item] = []
 	for it in items:
 		if it.state == Item.State.GROUND and _flat_dist(it.position, player.position) < reach:
-			_attract(it)
+			found.append(it)
+	found.sort_custom(func(a: Item, b: Item) -> bool: return _worth(a) > _worth(b))
+	for it in found.slice(0, int(Game.capacity() * Game.OVER_MAX) - player.cargo.size() - player.incoming):
+		_attract(it)
+
+
+func _worth(it: Item) -> float:
+	return it.value * (100.0 if it.golden or it.is_cube() else 1.0)
+
+
+## Überladung hält nur kurz, dann rutscht das Billigste wieder herunter. Dazu läuft die Lieferserie ab.
+func _load_tick(delta: float) -> void:
+	series_left = maxf(0.0, series_left - delta)
+	if series_left <= 0.0:
+		series = 0
+	var extra := player.cargo.size() - Game.capacity()
+	if extra <= 0:
+		over_left = Game.OVER_TIME
+		return
+	var st := station_near(player.position)
+	if st["press"].active or st["shop"].active: # beim Abladen drängelt niemand
+		return
+	var before := over_left
+	over_left -= delta
+	if before == Game.OVER_TIME:
+		Sfx.play("full", 1.3, -10)
+	elif over_left < 4.0 and ceilf(before) != ceilf(over_left):
+		Sfx.play("full", 1.6, -14)
+	if over_left > 0.0:
+		return
+	over_left = Game.OVER_TIME
+	var order_by := player.cargo.duplicate()
+	order_by.sort_custom(func(a: Item, b: Item) -> bool: return _worth(a) < _worth(b))
+	for it: Item in order_by.slice(0, extra):
+		player.cargo.erase(it)
+		_drop(it)
+	Sfx.play("crash", 1.5, -10)
+	_shake = maxf(_shake, 0.2)
+	_popup("%d Teile verloren" % extra, player.position + Vector3.UP * 3.4, Color(1.0, 0.6, 0.45), 100)
+
+
+func _drop(it: Item) -> void:
+	it.reparent(self)
+	it.state = Item.State.FALLING
+	it.zone = -1
+	it.claimed = false
+	var a := randf() * TAU
+	it.vel = Vector3(cos(a), 0, sin(a)) * randf_range(1.0, 3.5) + Vector3.UP * randf_range(2.0, 5.0)
+	items.append(it)
+
+
+func series_bonus() -> float:
+	return Game.SERIES_BONUS * series
+
+
+## Eine Fuhre zählt ab halber Ladung, erst mit dem Magnetfahrzeug und einmal je Besuch.
+func _count_delivery() -> void:
+	var loose := 0
+	for it in player.cargo:
+		loose += int(not it.is_cube())
+	if Game.vehicle < Game.MAGNET or loose < Game.capacity() / 2:
+		return
+	series = mini(series + 1, Game.SERIES_MAX)
+	series_left = Game.SERIES_TIME
+	Sfx.play("event", 0.9 + 0.06 * series, -12)
+	_popup("Serie %d! Ladung +%d %%" % [series, roundi(series_bonus() * 100)], player.position + Vector3.UP * 3.6, Color(0.55, 0.9, 1.0), 90)
+	if series == 1 and not _series_told:
+		_series_told = true
+		hud.toast("Lieferserie: Bring innerhalb von 60 s die nächste halbvolle Fuhre zur Presse, dann steigt ihr Wert.")
 
 
 # ---------------------------------------------------------------- Schrott
@@ -658,11 +738,18 @@ func feed_press(target: ScrapPress, it: Item, height: float) -> void:
 func _press_tick(target: ScrapPress, delta: float) -> void:
 	if target.active and player.lifted:
 		_press_wreck(target)
+	if not target.active:
+		_unloading = false
+	elif not _unloading and player.has_kind(false):
+		_unloading = true
+		_count_delivery()
 	if target.active and player.has_kind(false):
 		_feed -= delta
 		while _feed <= 0.0 and player.has_kind(false):
 			_feed += maxf(0.012, 0.07 - 0.0015 * player.cargo.size())
-			feed_press(target, player.take(false), 2.0)
+			var it := player.take(false)
+			it.value *= 1.0 + series_bonus()
+			feed_press(target, it, 2.0)
 			_tutorial(1)
 	else:
 		_feed = 0.0
@@ -765,7 +852,11 @@ func _set_order(kind: String, need: int) -> void:
 
 func _finish_order() -> void:
 	Game.earn(order["reward"])
+	var rank := Game.rep_rank()
 	Game.reputation += 1
+	if Game.rep_rank() > rank:
+		Sfx.play("gold", 0.8, -4)
+		hud.toast("Ruf-Rang %d! Alle Verkäufe bringen jetzt die Hälfte mehr" % Game.rep_rank())
 	Game.count("orders")
 	Sfx.play("upgrade", 1.25, -5)
 	_shake = maxf(_shake, 0.15)

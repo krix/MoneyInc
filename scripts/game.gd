@@ -66,6 +66,12 @@ const NEEDS := {"range": 3, "turbo": 3, "ram": 3, "pulse": 3, "capacity": 1, "sp
 const CUBE_SIZE := 4       ## gleiche Teile pro Würfel
 const COMBO_WINDOW := 1.1
 const REP_BONUS := 0.05    ## je erledigtem Auftrag
+const REP_RANK := 1.5      ## je Rang, dafür braucht es 10, 25, 45, 70, 100 ... Aufträge
+const OVER_TIME := 12.0    ## so lange hält eine überladene Fuhre
+const OVER_MAX := 2.0      ## mehr als das Doppelte zieht der Puls nicht auf die Ladefläche
+const SERIES_TIME := 60.0  ## so schnell muss die nächste Fuhre an der Presse sein
+const SERIES_BONUS := 0.10
+const SERIES_MAX := 10
 const SHARE_BONUS := 0.10  ## je Firmenanteil, auch wenn er ausgegeben ist
 const MILESTONE_BONUS := 0.03
 const SELL_COMPANY_AT := 5000000.0
@@ -86,7 +92,7 @@ const PERKS := {
 	"combo": {"name": "Endlos-Combo", "costs": [5, 20, 80], "text": ["Combo-Bonus bis +200 %", "Combo-Bonus bis +300 %", "Combo-Bonus bis +400 %"]},
 	"auto_pulse": {"name": "Dauerpuls", "costs": [15], "text": ["Magnetpuls zündet von selbst"]},
 	"offline": {"name": "Nachtschicht", "costs": [3, 12, 50], "text": ["5 % Einkommen, wenn das Spiel aus ist", "10 % Einkommen, wenn das Spiel aus ist", "20 % Einkommen, wenn das Spiel aus ist"]},
-	"fleet": {"name": "Händlerrabatt", "costs": [2, 5, 12], "text": ["Fahrzeuge 20 % billiger", "Fahrzeuge 40 % billiger", "Fahrzeuge 60 % billiger"]},
+	"fleet": {"name": "Fuhrpark", "costs": [2, 5, 12, 15], "text": ["Fahrzeuge 20 % billiger", "Fahrzeuge 40 % billiger", "Fahrzeuge 60 % billiger", "Start direkt mit dem Magnetfahrzeug"]},
 	"over": {"name": "Überlimit", "costs": [15, 40, 100, 250, 600], "text": ["Fünf Upgrades gehen 5 Stufen weiter", "... 10 Stufen weiter", "... 15 Stufen weiter", "... 20 Stufen weiter", "... 25 Stufen weiter"]},
 }
 const PERK_ORDER: Array[String] = ["fleet", "capital", "refine", "crew", "keys", "chain", "discount", "gold", "combo", "auto_pulse", "offline", "over"]
@@ -275,6 +281,12 @@ func apply_start_perks(only := "") -> void:
 	if perk("crew") > 0 and (only == "" or only == "crew"):
 		levels["belt"] = 1
 		levels["drones"] = maxi(lv("drones"), 2 * perk("crew"))
+	if perk("fleet") > 3 and vehicle < MAGNET and (only == "" or only == "fleet"):
+		vehicle = MAGNET
+		vehicle_paid = 0.0
+		magnet_at = run_earned
+		if only != "":
+			vehicle_changed.emit()
 
 
 func perk(id: String) -> int: return perks[id]
@@ -371,9 +383,27 @@ func drone_load() -> int: return 3 + lv("drone_power")
 func stars(id: String) -> int: return lv(id) / STAR
 
 
+func rep_rank() -> int:
+	var r := 0
+	while reputation >= rep_needed(r + 1):
+		r += 1
+	return r
+
+
+## Aufträge bis zum Rang r.
+func rep_needed(r: int) -> int: return 5 * r * (r + 3) / 2
+func rep_mult() -> float: return (1.0 + REP_BONUS * reputation) * pow(REP_RANK, rep_rank())
+func share_mult() -> float: return 1.0 + SHARE_BONUS * shares
+
+
+## Faktor zum Anzeigen: x1,25 x51 x1.200
+func times(v: float) -> String:
+	return "x" + (comma("%.2f" % v) if v < 10.0 else comma("%.1f" % v) if v < 100.0 else format_number(v))
+
+
 ## Gesamtfaktor auf jeden Verkauf.
 func income_mult() -> float:
-	return stat("price", lv("price")) * (1.0 + REP_BONUS * reputation) * (1.0 + SHARE_BONUS * shares) * (1.0 + MILESTONE_BONUS * milestones) * rocket_mult() * price_boost
+	return stat("price", lv("price")) * rep_mult() * share_mult() * (1.0 + MILESTONE_BONUS * milestones) * rocket_mult() * price_boost
 
 
 func stat(id: String, l: int) -> float:
@@ -452,7 +482,7 @@ func buy(id: String) -> bool:
 
 ## Preis des nächsten Fahrzeugs. Beim Firmenverkauf werden alle Fahrzeuge mitverkauft.
 func vehicle_cost() -> float:
-	return roundf(float(VEHICLES[mini(vehicle + 1, MAGNET)]["cost"]) * (1.0 - 0.2 * perk("fleet")))
+	return roundf(float(VEHICLES[mini(vehicle + 1, MAGNET)]["cost"]) * (1.0 - 0.2 * mini(perk("fleet"), 3)))
 
 
 ## Zahlt auf das nächste Fahrzeug ein, solange man davor steht.
