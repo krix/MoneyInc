@@ -32,7 +32,7 @@ func _run() -> void:
 	_check("Slot 2 startet neu zu Fuß", tree.current_scene.name == "Main" and Game.vehicle == 0 and Game.shares == 0)
 	Game.earn(77)
 	await _tap(JOY_BUTTON_START)
-	for i in 5:
+	for i in 6:
 		await _tap(JOY_BUTTON_DPAD_DOWN)
 	await _shot("titel_pause")
 	_check("Menüpunkt gefunden", (get_viewport().gui_get_focus_owner() as Button).text == "Zum Titelbildschirm")

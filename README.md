@@ -4,13 +4,13 @@
 
 **Starten:** `spielen.bat` doppelklicken, oder `project.godot` in Godot öffnen und F5 drücken.
 
-**Steuerung:** WASD/Pfeiltasten oder linke Maustaste halten. Leertaste = Turbo, E oder rechte Maustaste = Magnetpuls. Upgrades per Klick oder Ziffer. Esc = Pause, F11 = Vollbild.
+**Steuerung:** WASD/Pfeiltasten oder linke Maustaste halten. Leertaste = Turbo, E oder rechte Maustaste = Magnetpuls (nicht im Kreis der Presse). Upgrades per Klick oder Ziffer. Esc = Pause, F11 = Vollbild.
 
 **Titel und Speicherslots:** Drei Slots, `save.json`, `save_2.json`, `save_3.json` in `%APPDATA%\Godot\app_userdata\MoneyInc`. Gelöschte Stände bleiben als `*_geloescht.json` liegen. Titelbild: `dev/keyart.tscn` rendern, als `ui/titel.jpg` ablegen.
 
 **Controller:** linker Stick = Fahren, A = Turbo, B = Magnetpuls, Steuerkreuz = Upgrade wählen, X = kaufen (halten kauft weiter), Y = Firmenbüro, Start = Pause. In Menüs A = bestätigen, B = zurück. Logik in `scripts/pad.gd`.
 
-**Ablauf:** Schrott sammeln und Wracks rammen, in der Presse zu sortenreinen Würfeln machen, verkaufen, aufrüsten. Aufträge geben dauerhaft mehr Geld, Tore öffnen neue Gebiete, Drohnen und Förderband arbeiten mit. Ab 5 Mio. € lässt sich die Firma für bleibende Anteile verkaufen.
+**Ablauf:** Schrott sammeln und Wracks rammen, in der Presse zu sortenreinen Würfeln machen (je vier gleiche Teile, jeder Goldfund wird ein eigener Gold-Würfel), verkaufen, aufrüsten. Aufträge geben dauerhaft mehr Geld, Tore öffnen neue Gebiete, Drohnen und Förderband arbeiten mit. Ab 5 Mio. € lässt sich die Firma für bleibende Anteile verkaufen.
 
 **Anfang:** zu Fuß, dann Schubkarre, Gabelstapler (hebt Wracks in die Presse) und Magnetfahrzeug, gekauft im Fuhrpark im Hof. Beim Firmenverkauf sind alle Fahrzeuge weg. Werte in `VEHICLES` in `scripts/game.gd`.
 
@@ -50,6 +50,7 @@ godot --headless --path . --fixed-fps 60 res://dev/check_input.tscn -- --test
 godot --headless --path . res://dev/check_save.tscn -- --test
 godot --headless --path . --fixed-fps 60 res://dev/check_sale.tscn -- --test
 godot --headless --path . --fixed-fps 60 res://dev/check_vehicles.tscn -- --test
+godot --headless --path . --fixed-fps 60 res://dev/check_yard.tscn -- --test
 godot --headless --path . --fixed-fps 60 res://dev/check_pad.tscn -- --test
 godot --headless --path . --fixed-fps 60 res://dev/check_title.tscn -- --test
 godot --path . --rendering-method gl_compatibility res://dev/check_touch.tscn -- --test --mobile

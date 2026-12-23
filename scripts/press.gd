@@ -1,11 +1,12 @@
 class_name ScrapPress
 extends Station
-## Sortiert den Schrott und presst je vier gleiche Teile zu einem Würfel.
+## Sortiert den Schrott und presst je vier gleiche Teile zu einem Würfel. Gold wird einzeln zu Gold-Würfeln.
 
-signal cube_ready(kind: String, value: float, pos: Vector3)
+signal cube_ready(kind: String, value: float, pos: Vector3, golden: bool)
 signal stomped
 
 var stock := {}  ## Material -> Array der Werte
+var gold: Array[Dictionary] = [] ## Goldfunde, jeder ergibt einen eigenen Würfel
 var _ram: Node3D
 var _label: Label3D
 var _sparks: CPUParticles3D
@@ -40,16 +41,19 @@ func hopper() -> Vector3:
 	return global_position + Vector3(0, 1.0, 0)
 
 
-func insert(kind: String, value: float) -> void:
-	if not stock.has(kind):
-		stock[kind] = []
-	stock[kind].append(value)
+func insert(kind: String, value: float, golden := false) -> void:
+	if golden:
+		gold.append({"kind": kind, "value": value})
+	else:
+		if not stock.has(kind):
+			stock[kind] = []
+		stock[kind].append(value)
 	Sfx.play("drop", randf_range(0.8, 1.2), -16)
 	_refresh_label()
 
 
 func has_work() -> bool:
-	if _busy > 0.0:
+	if _busy > 0.0 or not gold.is_empty():
 		return true
 	for k: String in stock:
 		if stock[k].size() >= Game.CUBE_SIZE:
@@ -61,6 +65,8 @@ func _refresh_label() -> void:
 	var lines := PackedStringArray()
 	var kinds := Game.SCRAP.keys()
 	kinds.reverse()
+	if not gold.is_empty():
+		lines.append("Gold %d" % gold.size())
 	for k: String in kinds: # nur die drei wertvollsten, sonst verdeckt die Liste alles
 		if lines.size() < 3 and stock.has(k) and not stock[k].is_empty():
 			lines.append("%s %d/%d" % [Game.SCRAP[k]["name"], stock[k].size(), Game.CUBE_SIZE])
@@ -81,10 +87,13 @@ func tick(delta: float) -> void:
 			Sfx.play("thump", randf_range(0.92, 1.08), -6)
 			stomped.emit()
 			for b in _batch:
-				cube_ready.emit(b["kind"], b["value"], global_position + Vector3(1.6, 1.0, 0))
+				cube_ready.emit(b["kind"], b["value"], global_position + Vector3(1.6, 1.0, 0), b["golden"])
 		return
 	_batch.clear()
-	# wertvollstes Material zuerst
+	while _batch.size() < Game.press_batch() and not gold.is_empty():
+		var g: Dictionary = gold.pop_front()
+		_batch.append({"kind": g["kind"], "value": g["value"] * Game.cube_bonus(), "golden": true})
+	# dann wertvollstes Material zuerst
 	var kinds := Game.SCRAP.keys()
 	kinds.reverse()
 	for k: String in kinds:
@@ -92,7 +101,7 @@ func tick(delta: float) -> void:
 			var sum := 0.0
 			for i in Game.CUBE_SIZE:
 				sum += stock[k].pop_front()
-			_batch.append({"kind": k, "value": sum * Game.cube_bonus()})
+			_batch.append({"kind": k, "value": sum * Game.cube_bonus(), "golden": false})
 	if not _batch.is_empty():
 		_cycle = Game.press_time()
 		_busy = _cycle

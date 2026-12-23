@@ -178,6 +178,7 @@ func _process(delta: float) -> void:
 		if off.length() < o.y:
 			position += off.normalized() * (o.y - off.length())
 			slide(off, delta)
+	keep_inside()
 	if velocity.length() > 0.4 and stun <= 0.0:
 		rotation.y = lerp_angle(rotation.y, atan2(-velocity.x, -velocity.z), 1.0 - exp(-(7.0 if Game.vehicle == 1 else 11.0) * delta))
 	# Federung: Fahrzeug nickt, Stapel schwankt gegen die Beschleunigung
@@ -201,6 +202,21 @@ func _process(delta: float) -> void:
 	var full := free_slots() <= 0
 	_ring_mat.albedo_color = Color(1, 0.35, 0.25, 0.55) if full else Color(0.4, 0.85, 1.0, 0.35 + 0.1 * sin(_time * 4.0))
 	_update_stack(delta)
+
+
+## Holt die Figur zurück, wenn ein Wrack oder Hindernis sie durch den Zaun geschoben hat.
+func keep_inside() -> void:
+	if areas.is_empty() or _allowed(position):
+		return
+	var best := position
+	var shortest := INF
+	for a in areas:
+		var r := a.grow(-0.05)
+		var p := Vector3(clampf(position.x, r.position.x, r.end.x), position.y, clampf(position.z, r.position.y, r.end.y))
+		if p.distance_to(position) < shortest:
+			shortest = p.distance_to(position)
+			best = p
+	position = best
 
 
 ## Gleitet an runden Hindernissen seitlich vorbei, statt frontal hängen zu bleiben.

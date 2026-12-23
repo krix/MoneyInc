@@ -471,6 +471,9 @@ func _make_menu(root: Control) -> void:
 		_rumble_btn.text = "Vibration: " + ("an" if Pad.rumble else "aus"))
 	_rumble_btn.text = "Vibration: " + ("an" if Pad.rumble else "aus")
 	_menu_button(v, "Ton an/aus", func() -> void: AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0)))
+	_menu_button(v, "Position zurücksetzen", func() -> void:
+		main.reset_position()
+		toggle_menu())
 	_reset_btn = _menu_button(v, "Diesen Slot neu anfangen", _on_reset)
 	_menu_button(v, "Zum Titelbildschirm", func() -> void:
 		Game.leave_slot()

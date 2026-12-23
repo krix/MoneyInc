@@ -27,7 +27,7 @@ static func create(p_kind: String, p_value: float, p_golden := false, p_cube := 
 		it.material_override = Shapes.gold_material()
 	it.spin = Vector3(randf_range(-5, 5), randf_range(-5, 5), randf_range(-5, 5))
 	if p_golden:
-		it.scale = Vector3.ONE * 1.3
+		it.scale = Vector3.ONE * (1.12 if p_cube else 1.3)
 	return it
 
 

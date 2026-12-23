@@ -35,6 +35,8 @@ func tick(player_pos: Vector3, delta: float) -> void:
 
 
 func open() -> void:
+	if not is_instance_valid(_label): # war schon offen
+		return
 	_label.queue_free()
 	for c in get_children():
 		if c is MeshInstance3D:

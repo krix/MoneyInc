@@ -137,7 +137,7 @@ func _add_station(zone: int, pos: Vector3) -> void:
 	stations.append(st)
 	player.obstacles.append(Vector3(pos.x, 2.1, pos.z))
 	player.obstacles.append(Vector3(pos.x + 12, 2.0, pos.z))
-	p.cube_ready.connect(func(kind: String, value: float, at: Vector3) -> void: _on_cube(st, kind, value, at))
+	p.cube_ready.connect(func(kind: String, value: float, at: Vector3, golden: bool) -> void: _on_cube(st, kind, value, at, golden))
 	p.stomped.connect(func() -> void:
 		if _flat_dist(player.position, pos) < 14.0:
 			_shake = maxf(_shake, 0.12))
@@ -238,7 +238,7 @@ func _process(delta: float) -> void:
 	rocket.tick(player.position, delta)
 	garage.tick(player.position, delta)
 	if Game.perk("auto_pulse") > 0 and player.velocity.length() > 1.0:
-		use_pulse()
+		use_pulse(false)
 	for g in gates:
 		g.tick(player.position, delta)
 	for d in drones:
@@ -266,8 +266,13 @@ func use_turbo() -> void:
 
 
 ## Zieht alles im dreifachen Umkreis an und überlädt dabei die Ladefläche.
-func use_pulse() -> void:
+func use_pulse(by_hand := true) -> void:
 	if Game.lv("pulse") == 0 or pulse_wait > 0.0:
+		return
+	if station_near(player.position)["press"].active: # sonst bräuchte man die Presse nie zu verlassen
+		if by_hand:
+			Sfx.play("full", 1.0, -10)
+			_popup("Die Presse stört den Puls", player.position + Vector3.UP * 3.0, Color(1.0, 0.6, 0.45), 80)
 		return
 	pulse_wait = Game.pulse_cooldown()
 	Sfx.play("pulse", 1.0, -4)
@@ -315,7 +320,7 @@ func _free_spot(z: int, gap := 0.0) -> Vector3:
 	var pos := Vector3.ZERO
 	for attempt in 30:
 		pos = Vector3(randf_range(r.position.x + 1, r.end.x - 1), 0, randf_range(r.position.y + 1, r.end.y - 1))
-		if _near_station(pos, gap):
+		if _near_station(pos, gap) or gap == 0.0 and _near_press(pos):
 			continue
 		if gap > 0.0 and (absf(pos.z) < 4.0 and (absf(absf(pos.x) - 20.6) < 7.0 or absf(absf(pos.x) - 53.6) < 7.0) or _flat_dist(pos, player.position) < 5.0):
 			continue
@@ -327,6 +332,25 @@ func _free_spot(z: int, gap := 0.0) -> Vector3:
 		if clear:
 			break
 	return pos
+
+
+## Rund um die Pressen fällt nichts herunter, sonst könnte man dort stehen bleiben. Wächst mit dem Magneten.
+func _near_press(pos: Vector3) -> bool:
+	var keep := clampf(Game.magnet_range() + 5.0, 6.0, 12.0)
+	for st in stations:
+		if _flat_dist(pos, st["press"].position) < keep:
+			return true
+	return false
+
+
+## Aus dem Menü, falls man doch einmal feststeckt: zurück in die Mitte des Gebiets.
+func reset_position() -> void:
+	var c := (Game.ZONES[current_zone()]["rect"] as Rect2).get_center()
+	player.position = Vector3(c.x, 0, 3.0)
+	player.velocity = Vector3.ZERO
+	player.dash = 0.0
+	player.stun = 0.0
+	player.keep_inside()
 
 
 func _near_station(pos: Vector3, gap: float) -> bool:
@@ -457,6 +481,7 @@ func _wreck_tick(delta: float) -> void:
 		away = away.normalized() if away.length() > 0.01 else Vector3.RIGHT
 		var ramming := player.velocity.dot(-away) > 2.0
 		player.position += away * (w.radius + 1.25 - near)
+		player.keep_inside()
 		if Game.vehicle < 2 or player.lifted:
 			player.slide(away, delta)
 		if not ramming or w.hit_wait > 0.0:
@@ -592,8 +617,9 @@ func _scatter(w: Wreck, count: int) -> void:
 func feed_press(target: ScrapPress, it: Item, height: float) -> void:
 	var v := it.value
 	var kind := it.kind
+	var golden := it.golden
 	it.reparent(self)
-	it.toss_to(target.hopper(), height, 0.28, func() -> void: target.insert(kind, v))
+	it.toss_to(target.hopper(), height, 0.28, func() -> void: target.insert(kind, v, golden))
 
 
 func _press_tick(target: ScrapPress, delta: float) -> void:
@@ -611,9 +637,9 @@ func _press_tick(target: ScrapPress, delta: float) -> void:
 		st["press"].tick(delta)
 
 
-func _on_cube(st: Dictionary, kind: String, value: float, pos: Vector3) -> void:
+func _on_cube(st: Dictionary, kind: String, value: float, pos: Vector3, golden: bool) -> void:
 	cubes_made += 1
-	var cube := Item.create(kind, value, false, true)
+	var cube := Item.create(kind, value, golden, true)
 	if st["belt"]:
 		st["belt"].put(cube)
 		return
@@ -623,11 +649,14 @@ func _on_cube(st: Dictionary, kind: String, value: float, pos: Vector3) -> void:
 	items.append(cube)
 
 
-func _sell_cube(at: Shop, kind: String, value: float) -> float:
+func _sell_cube(at: Shop, kind: String, value: float, golden: bool) -> float:
 	var gain := value * Game.income_mult()
 	Game.earn(gain)
 	_income_acc += gain
 	at.pop()
+	if golden and _flat_dist(player.position, at.position) < 14.0:
+		Sfx.play("gold", 1.1, -7)
+		_popup("Gold-Würfel +" + Game.format_money(gain), at.position + Vector3(randf_range(-1.5, 1.5), 3.4, 1.5), Color(1.0, 0.8, 0.2), 100)
 	Game.count("cubes")
 	_tutorial(3)
 	if order["kind"] == kind:
@@ -651,13 +680,14 @@ func _shop_tick(at: Shop, delta: float) -> void:
 			var it := player.take(true)
 			var kind := it.kind
 			var value := it.value
+			var golden := it.golden
 			var streak := _sell_streak
 			var last := not player.has_kind(true)
 			_sell_streak += 1
 			_raw_warned = true
 			it.reparent(self)
 			it.toss_to(at.counter(), 1.6, 0.25, func() -> void:
-				_sell_sum += _sell_cube(at, kind, value)
+				_sell_sum += _sell_cube(at, kind, value, golden)
 				Sfx.play("cash", 0.8 + 0.03 * mini(streak, 35), -12)
 				if last:
 					_shake = maxf(_shake, 0.1)
@@ -669,7 +699,7 @@ func _shop_tick(at: Shop, delta: float) -> void:
 
 
 func _on_belt(st: Dictionary, cube: Item) -> void:
-	_sell_cube(st["shop"], cube.kind, cube.value)
+	_sell_cube(st["shop"], cube.kind, cube.value, cube.golden)
 	if _flat_dist(player.position, st["shop"].position) < 14.0:
 		Sfx.play("cash", randf_range(0.9, 1.1), -18)
 	cube.queue_free()
@@ -770,9 +800,13 @@ func _event_step(delta: float) -> void:
 
 func _near_player() -> Vector3:
 	var r: Rect2 = Game.ZONES[current_zone()]["rect"]
-	var a := randf() * TAU
-	var p := player.position + Vector3(cos(a), 0, sin(a)) * randf_range(4, 8)
-	return Vector3(clampf(p.x, r.position.x + 1.5, r.end.x - 1.5), 0, clampf(p.z, r.position.y + 1.5, r.end.y - 1.5))
+	for attempt in 12:
+		var a := randf() * TAU
+		var p := player.position + Vector3(cos(a), 0, sin(a)) * randf_range(4, 8)
+		p = Vector3(clampf(p.x, r.position.x + 1.5, r.end.x - 1.5), 0, clampf(p.z, r.position.y + 1.5, r.end.y - 1.5))
+		if not _near_press(p):
+			return p
+	return _free_spot(current_zone())
 
 
 # ---------------------------------------------------------------- Ausbau
