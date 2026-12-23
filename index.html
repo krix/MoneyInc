@@ -46,7 +46,32 @@ canvas { display: block; outline: none; touch-action: none; }
 <div id="laden" class="voll"><img src="logo.png" alt="MoneyInc"><div>Der Schrottplatz wird aufgebaut</div><div id="lauf"><div></div></div><div id="tipp"></div></div>
 <div id="hilfe" class="voll"><div></div></div>
 <div id="start" class="voll"><img src="logo.png" alt="MoneyInc"><div id="text">MoneyInc wird geladen</div><div id="bar"><div></div></div></div>
-<script src="game_20261223195254.js"></script>
+<script>
+// Bildtakt: Auf 120-Hz-Bildschirmen jedes zweite Bild auslassen, immer genau gleichmäßig. Eine Obergrenze in der Engine
+// trifft den Takt nie genau und lässt ab und zu ein Bild aus, das sieht man als Ruckeln.
+window.miTakt = { voll: false, hz: 60 };
+(() => {
+  // Bildpunkte sparen: Handys haben eine dreifache Dichte, das ganze Bild so fein auszugeben kostet mehr Zeit als das Spiel selbst
+  const real = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+  if (real && real.get && real.configurable) Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => {
+    const d = real.get.call(window);
+    return miTakt.voll ? d : Math.min(d, Math.min(innerWidth, innerHeight) < 600 ? 2 : 1.5);
+  } });
+  const raf = window.requestAnimationFrame.bind(window), gaps = [];
+  let last = 0, drawn = 0;
+  const watch = t => {
+    if (last) gaps.push(t - last);
+    last = t;
+    if (gaps.length >= 40) { const g = gaps.sort((a, b) => a - b)[20]; gaps.length = 0; if (g > 3) miTakt.hz = Math.max(miTakt.hz, Math.round(1000 / g)); }
+    raf(watch);
+  };
+  raf(watch);
+  window.requestAnimationFrame = f => raf(function step(t) {
+    if (!miTakt.voll && miTakt.hz > 100 && t - drawn < 1500 / miTakt.hz) raf(step); else { drawn = t; f(t); }
+  });
+})();
+</script>
+<script src="game_20261223203534.js"></script>
 <script>
 // Ränder für Kerbe und Bedienbalken, links, oben, rechts, unten, dazu die Bildbreite
 window.miInsets = () => {
@@ -91,7 +116,7 @@ const missing = Engine.getMissingFeatures({ threads: false });
 if (missing.length) {
   fail('Dieser Browser kann das Spiel nicht anzeigen. Bitte aktualisiere ihn. (' + missing.join(', ') + ')');
 } else {
-  new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"game_20261223195254","experimentalVK":false,"fileSizes":{"game_20261223195254.pck":10521040,"game_20261223195254.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
+  new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"game_20261223203534","experimentalVK":false,"fileSizes":{"game_20261223203534.pck":10523408,"game_20261223203534.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
     onProgress: (now, all) => { if (all > 0) { bar.style.width = 100 * now / all + '%'; if (now >= all) text.textContent = 'Der Schrottplatz wird aufgebaut'; } }
   }).then(() => {
     start.style.opacity = 0;
