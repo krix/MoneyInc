@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>MoneyInc</title>
+<meta name="description" content="Vom Schrottplatz zum Imperium: sammeln, pressen, verkaufen, ausbauen.">
+<meta name="theme-color" content="#0f1119">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MoneyInc">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0f1119; color: #fff; font: 17px/1.4 system-ui, sans-serif;
+  touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+canvas { display: block; outline: none; touch-action: none; }
+#start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #0f1119; transition: opacity .4s; text-align: center; padding: 24px; }
+#start img { width: 128px; height: 128px; border-radius: 28px; }
+#bar { width: min(260px, 70vw); height: 10px; border-radius: 5px; background: #2a2e3d; overflow: hidden; }
+#bar div { width: 0; height: 100%; background: #f2c230; transition: width .2s; }
+#safe { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+</style>
+
+</head>
+<body>
+<canvas id="canvas" tabindex="-1"></canvas>
+<div id="safe"></div>
+<div id="start"><img src="icon-192.png" alt=""><div id="text">MoneyInc wird geladen</div><div id="bar"><div></div></div></div>
+<script src="game_20261223090346.js"></script>
+<script>
+// Ränder für Kerbe und Bedienbalken, links, oben, rechts, unten, dazu die Bildbreite
+window.miInsets = () => {
+  const s = getComputedStyle(document.getElementById('safe'));
+  return [s.paddingLeft, s.paddingTop, s.paddingRight, s.paddingBottom, innerWidth + 'px'].map(parseFloat).join(',');
+};
+// Beim Wechsel in eine andere App sofort speichern
+const hidden = () => { if (window.miHidden) window.miHidden(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) hidden(); });
+addEventListener('pagehide', hidden);
+for (const e of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(e, x => x.preventDefault());
+
+const start = document.getElementById('start'), text = document.getElementById('text'), bar = document.querySelector('#bar div');
+const fail = m => { text.textContent = m; document.getElementById('bar').style.display = 'none'; };
+const missing = Engine.getMissingFeatures({ threads: false });
+if (missing.length) {
+  fail('Dieser Browser kann das Spiel nicht anzeigen. Bitte aktualisiere ihn. (' + missing.join(', ') + ')');
+} else {
+  new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"game_20261223090346","experimentalVK":false,"fileSizes":{"game_20261223090346.pck":9874544,"game_20261223090346.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
+    onProgress: (now, all) => { if (all > 0) { bar.style.width = 100 * now / all + '%'; if (now >= all) text.textContent = 'Der Schrottplatz wird aufgebaut'; } }
+  }).then(() => {
+    start.style.opacity = 0;
+    setTimeout(() => start.remove(), 400);
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  }, e => fail('Das Spiel konnte nicht starten: ' + (e && e.message || e)));
+}
+</script>
+</body>
+</html>
+
