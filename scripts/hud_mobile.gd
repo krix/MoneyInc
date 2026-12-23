@@ -2,7 +2,8 @@ class_name HudMobile
 extends Hud
 ## Handyfassung der Anzeige: Daumenstick, runde Knöpfe, Upgrades in einem Fenster. Hochkant und quer.
 
-const STICK := 78.0
+const STICK := 62.0
+const FULL := 36.0         ## ab hier volle Fahrt, der Daumen muss nicht bis zum Rand
 
 var _root: Control
 var _panel: PanelContainer
@@ -20,7 +21,14 @@ var _frames := 0
 var _text_wait := 1.0
 var _stick_shown := false
 var _age := 0.0
-var _slow := 0.0           ## Sekunden mit niedriger Bildrate
+var _n := 0
+var _worst := 0.0
+var _windows := 0
+var _slow := 0             ## Messungen hintereinander unter 55 Bildern
+var _first_fps := 0.0
+var _given_up := false
+var _rate: Label
+static var _show_rate := false
 var _on_saved: Variant     ## muss für JavaScript erhalten bleiben
 
 
@@ -43,7 +51,18 @@ func _ready() -> void:
 	graphic.get_parent().move_child(graphic, _full_btn.get_index())
 	graphic.pressed.connect(func() -> void:
 		Mobile.set_high(get_window(), not Mobile.high)
+		_given_up = false
+		_first_fps = 0.0
 		graphic.text = Mobile.quality_name())
+	_rate = _label(_root, 15, Color(0.8, 1.0, 0.8))
+	_rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rate.visible = _show_rate
+	var rate := _menu_button(_full_btn.get_parent(), "Bildrate: %s" % ("An" if _show_rate else "Aus"), func() -> void: pass)
+	rate.get_parent().move_child(rate, _full_btn.get_index())
+	rate.pressed.connect(func() -> void:
+		_show_rate = not _show_rate
+		_rate.visible = _show_rate
+		rate.text = "Bildrate: %s" % ("An" if _show_rate else "Aus"))
 	_event.add_theme_font_size_override("font_size", 27)
 	_combo.add_theme_font_size_override("font_size", 34)
 
@@ -139,6 +158,7 @@ func _layout() -> void:
 	var r := s.x - e.z - 16.0
 	var t := e.y + 10.0
 	var b := s.y - e.w - 14.0
+	_put(_rate, 0, s.y - e.w - 18.0, s.x, 18)
 	_money.position = Vector2(l, t - 6)
 	_info.position = Vector2(l + 2, t + 50)
 	_put(_pause, r - 62, t, 62, 62)
@@ -229,26 +249,41 @@ func refresh(delta: float) -> void:
 	(_open.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = Color(0.16, 0.55, 0.28, 0.95) if can > 0 and not _panel.visible else Color(0.08, 0.09, 0.13, 0.85)
 
 
-## Wird es ruckelig, sinkt zuerst die Auflösung der 3D-Ansicht, dann fallen die Schatten weg. Die Schrift bleibt scharf.
+## Automatisch zielt auf ruhige 60 Bilder. Klappt das nicht, sinkt erst die Auflösung der 3D-Ansicht, dann fallen die
+## Schatten weg. Hilft auch das nicht, etwa im Stromsparmodus mit seinen 30 Bildern, kommt die gute Grafik zurück.
 func _quality(delta: float) -> void:
 	_age += delta
-	if Mobile.high: # selbst gewählt, dann bleibt es dabei
-		_age = 0.0
+	_n += 1
+	_worst = maxf(_worst, delta)
+	if _age < 1.5:
 		return
-	if _age < 8.0: # beim Aufbau ruckelt es immer kurz
+	var fps := _n / _age
+	if _rate.visible:
+		_rate.text = "%d Bilder/s   längstes %d ms   Schärfe %d %%%s" % [roundi(fps), roundi(_worst * 1000), roundi(get_window().scaling_3d_scale * 100), "" if Mobile.shadows else "   ohne Schatten"]
+	_age = 0.0
+	_n = 0
+	_worst = 0.0
+	_windows += 1
+	if Mobile.high or _given_up or _windows < 5 or get_tree().paused: # beim Aufbau ruckelt es immer kurz
+		_slow = 0
 		return
-	var fps := Engine.get_frames_per_second()
-	_slow = clampf(_slow + (delta if fps < 45.0 else -delta), 0.0, 3.0)
-	var w := get_window()
-	if _slow < 3.0:
+	_slow = _slow + 1 if fps < 55.0 else 0
+	if _slow < 2:
 		return
-	_slow = 0.0
-	if Mobile.shadows and Mobile.quality < 0.8:
-		Mobile.shadows = false
-		Mobile.apply(w)
-	elif Mobile.quality > 0.55:
-		Mobile.quality -= 0.12
-		Mobile.sharpness(w)
+	_slow = 0
+	if _first_fps == 0.0:
+		_first_fps = fps
+	var had_shadows := Mobile.shadows
+	if Mobile.step + 1 < Mobile.STEPS.size():
+		Mobile.set_step(Mobile.step + 1)
+	else:
+		_given_up = true
+		if fps < _first_fps * 1.15:
+			Mobile.set_step(0)
+	if Mobile.shadows == had_shadows: # alles neu einzustellen würde kurz stocken
+		Mobile.sharpness(get_window())
+	else:
+		Mobile.apply(get_window())
 
 
 func _current_tip() -> String:
@@ -284,7 +319,7 @@ func _steer(at: Vector2) -> void:
 	if off.length() > STICK: # der Stick wandert mit, wenn der Daumen weiter zieht
 		_origin = at - off.normalized() * STICK
 		off = at - _origin
-	main.player.touch_dir = Vector2.ZERO if off.length() < 8.0 else off / STICK
+	main.player.touch_dir = Vector2.ZERO if off.length() < 6.0 else (off / FULL).limit_length(1.0)
 
 
 func _release() -> void:

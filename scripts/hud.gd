@@ -252,7 +252,7 @@ func refresh(delta: float) -> void:
 	var o: Dictionary = main.order
 	var k: Dictionary = Game.SCRAP[o["kind"]]
 	_order_box.visible = Game.tutorial_step > 1
-	_order.text = "[b]Auftrag[/b]\n[color=#%s]%s-Würfel  %d / %d[/color]\nLohn [color=#ffdb5a]%s[/color] und +1 Ruf" % [
+	_order.text = "[b]Auftrag[/b]\n[color=#%s]%s-Würfel  %d / %d[/color]\nLohn [color=#ffdb5a]%s[/color], +1 Ruf" % [
 		(k["color"] as Color).to_html(false), k["name"], o["have"], o["need"], Game.format_money(o["reward"])]
 	var gain := Game.shares_on_sale()
 	_company.visible = gain > 0 or Game.shares > 0

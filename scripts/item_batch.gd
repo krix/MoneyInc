@@ -1,15 +1,15 @@
 class_name ItemBatch
 extends Node3D
 ## Handyversion: zeichnet alle Schrottteile gesammelt, ein Aufruf je Modell statt einer je Teil.
-## Ruhende Teile werden nur bei Änderungen neu eingetragen, bewegte in jedem Bild.
+## Vorn stehen die ruhenden Teile, die nur bei Änderungen neu eingetragen werden, dahinter in jedem Bild die bewegten.
 
 const FAR := 28.0 ## weiter weg ist auf dem Handy nichts im Bild
 
 static var moving := {}   ## Item -> true
 static var dirty := true  ## ein ruhendes Teil wurde bewegt oder entfernt
 var main: Node
-var _still := {}          ## Modell -> MultiMesh
-var _moves := {}
+var _all := {}            ## Modell -> MultiMesh
+var _count := {}          ## Modell -> Zahl der ruhenden Teile
 
 
 func _exit_tree() -> void:
@@ -20,14 +20,15 @@ func _exit_tree() -> void:
 func rest(list: Array[Item]) -> void:
 	for it in list:
 		moving.erase(it)
-	_fill(_still, list)
+	_count.clear()
+	_fill(list, true)
 
 
 func _process(_delta: float) -> void:
-	_fill(_moves, moving.keys())
+	_fill(moving.keys(), false)
 
 
-func _fill(batches: Dictionary, list: Array) -> void:
+func _fill(list: Array, still: bool) -> void:
 	var at: Vector3 = main.player.position
 	var lists := {}
 	for it: Item in list:
@@ -44,19 +45,26 @@ func _fill(batches: Dictionary, list: Array) -> void:
 			lists[it.batch].append(t)
 		else:
 			lists[it.batch] = [t]
-			if not batches.has(it.batch):
-				batches[it.batch] = _make([it.mesh, it.golden])
-	for key: int in batches:
-		if not lists.has(key):
-			(batches[key] as MultiMesh).visible_instance_count = 0
-	for key: int in lists:
-		var found: Array = lists[key]
-		var mm: MultiMesh = batches[key]
-		if mm.instance_count < found.size():
-			mm.instance_count = found.size() + 32
-		mm.visible_instance_count = found.size()
+			if not _all.has(it.batch):
+				_all[it.batch] = _make([it.mesh, it.golden])
+	for key: int in _all:
+		var found: Array = lists.get(key, [])
+		var mm: MultiMesh = _all[key]
+		var first: int = 0 if still else _count.get(key, 0)
+		var total := first + found.size()
+		if mm.instance_count < total: # Vergrößern leert den Speicher, die ruhenden Teile müssen wieder hinein
+			var old: Array[Transform3D] = []
+			for i in first:
+				old.append(mm.get_instance_transform(i))
+			mm.instance_count = total + 32
+			for i in first:
+				mm.set_instance_transform(i, old[i])
+		if mm.visible_instance_count != total:
+			mm.visible_instance_count = total
 		for i in found.size():
-			mm.set_instance_transform(i, found[i])
+			mm.set_instance_transform(first + i, found[i])
+		if still:
+			_count[key] = total
 
 
 func _make(key: Array) -> MultiMesh:

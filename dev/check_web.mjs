@@ -1,4 +1,4 @@
-// Prüft die fertige Handyversion in Chrome: node dev/check_web.mjs <Adresse> <Bilderordner> [--drossel=4] [--iphone] [--hoch] [--stand=dev/spaet.json]
+// Prüft die fertige Handyversion in Chrome: node dev/check_web.mjs <Adresse> <Bilderordner> [--drossel=4] [--iphone] [--hoch] [--stand=dev/spaet.json] [--messen]
 // Eigenes leeres Profil, echte Fingerereignisse, hochkant und quer, Speichern, Neuladen, offline.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -48,6 +48,17 @@ try {
   else await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36' });
   // Safari kennt die Abfrage nicht; sonst nur festhalten, dass sie käme
   await send('Page.addScriptToEvaluateOnNewDocument', { source: ios ? 'addEventListener("beforeinstallprompt", e => e.stopImmediatePropagation())' : 'BeforeInstallPromptEvent.prototype.prompt = function () { window.miAsked = true; return Promise.resolve(); }' });
+  // Kosten je Bild: Rechenzeit, Grafikaufrufe und Uploads mitzählen
+  if (opt.includes('--messen')) await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+    const m = window.miMess = { n: 0, ms: [], gap: [], calls: {}, bytes: 0, last: 0 };
+    const G = WebGL2RenderingContext.prototype;
+    for (const k of Object.getOwnPropertyNames(G)) { const d = Object.getOwnPropertyDescriptor(G, k); if (typeof d.value !== 'function') continue; const f = d.value;
+      G[k] = function (...a) { m.calls[k] = (m.calls[k] || 0) + 1; if (k === 'bufferData' || k === 'bufferSubData') { const b = k === 'bufferData' ? a[1] : a[2]; m.bytes += typeof b === 'number' ? 0 : (a[4] ? a[4] * (b.BYTES_PER_ELEMENT || 1) : b?.byteLength || 0); } return f.apply(this, a); }; }
+    const r = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = cb => r(t => { const a = performance.now(), before = m.calls.drawElementsInstanced; cb(t); if (m.calls.drawElementsInstanced === before) return; m.n++; m.ms.push(performance.now() - a); if (m.last) m.gap.push(a - m.last); m.last = a; });
+    window.miReport = () => { const s = a => a.sort((x, y) => x - y), q = (a, p) => +(s(a)[Math.floor(a.length * p)] || 0).toFixed(1); const o = Object.entries(m.calls).map(([k, v]) => [k, +(v / m.n).toFixed(1)]).filter(e => e[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 26);
+      const out = { bilder: m.n, rechnen: [q(m.ms, .5), q(m.ms, .95), q(m.ms, .999)], abstand: [q(m.gap, .05), q(m.gap, .5), q(m.gap, .95), q(m.gap, .999)], kB: +(m.bytes / m.n / 1024).toFixed(1), aufrufe: Object.fromEntries(o) };
+      m.n = 0; m.ms = []; m.gap = []; m.calls = {}; m.bytes = 0; m.last = 0; return JSON.stringify(out); }; })()` });
   if (stand) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'localStorage.setItem("moneyinc:user://save.json",' + JSON.stringify(readFileSync(stand, 'utf8')) + ')' });
   let t = Date.now();
   await send('Page.navigate', { url });
@@ -70,18 +81,20 @@ try {
   check(await js('document.getElementById("laden").classList.contains("an")').catch(() => false), 'Ladebildschirm erscheint');
   console.log('       Hof aufgebaut nach', await playing(), 'ms'); await wait(3000); await shot('start');
   check(await js('!document.getElementById("laden").classList.contains("an")'), 'Ladebildschirm verschwindet');
+  const wide = await js('document.getElementById("canvas").width');
+  check(wide === (high ? 1236 : 824), 'Bildbreite passt zur Grafikstufe: ' + wide);
   // im Kreis fahren und einsammeln
   await touch('touchStart', [[1, 200, 650]]);
-  for (let i = 0; i < 90; i++) { const a = i / 7; await touch('touchMove', [[1, 200 + 60 * Math.cos(a), 650 + 60 * Math.sin(a)]]); await wait(100); if (i === 30) { console.log('       hochkant:', await fps(3)); await shot('fahrt'); } }
+  for (let i = 0; i < 90; i++) { const a = i / 7; await touch('touchMove', [[1, 200 + 60 * Math.cos(a), 650 + 60 * Math.sin(a)]]); await wait(100); if (i === 29 && opt.includes('--messen')) await js('miReport()'); if (i === 89 && opt.includes('--messen')) console.log('       je Bild:', await js('miReport()')); if (i === 30 && !opt.includes('--messen')) { console.log('       hochkant:', await fps(3)); await shot('fahrt'); } }
   await touch('touchEnd', []);
   await tap(377, 30); await wait(400); await shot('pause');
   await js('window.miHidden()');
   let s = await save();
   check(!!s, 'Spielstand liegt im Browser'); console.log('       gespeichert:', JSON.stringify(s).slice(0, 260));
   const before = await graphic();
-  await tap(200, 397); check(await graphic() !== before, 'Pausenmenü schaltet die Grafik um');
-  await wait(600); await tap(200, 397); check(await graphic() === before, 'und wieder zurück');
-  await tap(200, 347); // Weiter
+  await tap(200, 372); check(await graphic() !== before, 'Pausenmenü schaltet die Grafik um');
+  await wait(600); await tap(200, 372); check(await graphic() === before, 'und wieder zurück');
+  await tap(200, 322); // Weiter
   await size(892, 412); await wait(1500);
   console.log('       quer:', await fps(3)); await shot('quer');
   check(await js('innerWidth>innerHeight && document.getElementById("canvas").width>document.getElementById("canvas").height'), 'Drehen passt das Bild an');

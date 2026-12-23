@@ -14,6 +14,10 @@ static func setup(window: Window) -> void:
 	high = OS.get_cmdline_user_args().has("--hoch")
 	if web:
 		high = str(JavaScriptBridge.eval("localStorage.getItem('moneyinc:grafik') || ''")) == "hoch"
+		if step == 0: # beim letzten Mal war es zu viel: eine Stufe besser als zuletzt anfangen
+			step = clampi(int(str(JavaScriptBridge.eval("localStorage.getItem('moneyinc:stufe') || '0'"))) - 1, 0, STEPS.size() - 1)
+			quality = STEPS[step][0]
+			shadows = STEPS[step][1]
 	apply(window)
 
 
@@ -39,8 +43,7 @@ static var ground: ShaderMaterial
 
 static func set_high(window: Window, value: bool) -> void:
 	high = value
-	quality = 1.0 # Automatisch fängt wieder oben an
-	shadows = true
+	set_step(0) # Automatisch fängt wieder oben an
 	if web:
 		JavaScriptBridge.eval("localStorage.setItem('moneyinc:grafik', '%s')" % ("hoch" if high else "auto"))
 	apply(window)
@@ -52,7 +55,10 @@ static func quality_name() -> String:
 
 static func apply(window: Window) -> void:
 	window.msaa_3d = Viewport.MSAA_4X if high else Viewport.MSAA_2X
-	Engine.max_fps = 0 if high else 62 # mehr als 60 Bilder kosten auf schnellen Bildschirmen nur Akku
+	if web: # den Takt gibt der Browser vor, siehe web/shell.html; mehr als 60 Bilder kosten sonst nur Akku
+		JavaScriptBridge.eval("if (window.miTakt) window.miTakt.voll = %s" % ("true" if high else "false"))
+	else:
+		Engine.max_fps = 0 if high else 60
 	sharpness(window)
 	RenderingServer.directional_shadow_atlas_set_size(4096 if high else 2048, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if high else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
@@ -86,6 +92,16 @@ static func _dress_lite() -> void:
 static var quality := 1.0
 const SUN_PLAIN := 2.1 ## Sonne ohne Schatten, wirkt gleich hell wie 1,05 mit Schatten
 static var shadows := true ## fällt auf schwachen Handys weg
+const STEPS := [[1.0, true], [0.85, true], [0.72, true], [0.72, false], [0.6, false], [0.5, false]] ## Schärfe, Schatten
+static var step := 0
+
+
+static func set_step(i: int) -> void:
+	step = i
+	quality = STEPS[i][0]
+	shadows = STEPS[i][1]
+	if web:
+		JavaScriptBridge.eval("localStorage.setItem('moneyinc:stufe', '%d')" % i)
 
 
 static func sharpness(window: Window) -> void:
@@ -230,6 +246,7 @@ static func _pack(m: Material) -> Array:
 static func batch_static(root: Node3D, moving: Node3D) -> void:
 	var bakes := {}
 	var groups := {}
+	var packs := {}
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		if moving and (moving == mi or moving.is_ancestor_of(mi)) or not mi.visible or mi.mesh == null or mi.mesh is PlaneMesh:
 			continue
@@ -253,16 +270,28 @@ static func batch_static(root: Node3D, moving: Node3D) -> void:
 				arrays.append([arr, packed])
 			verts += (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 		if verts <= 420:
-			if not bakes.has(chunk):
-				bakes[chunk] = []
-			bakes[chunk].append([mi, arrays])
+			if not bakes.has([chunk, false]):
+				bakes[[chunk, false]] = []
+			bakes[[chunk, false]].append([mi, arrays])
 			continue
+		packs[mi] = [arrays, verts]
 		var key := [mi.mesh, mi.material_override, paint, chunk]
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append(mi)
-	for chunk: int in bakes:
-		_bake(root, bakes[chunk])
+	# Wenige gleiche Modelle lohnen keinen eigenen Aufruf, sie kommen mit in das Netz des Abschnitts
+	for key: Array in groups:
+		var list: Array = groups[key]
+		if packs[list[0]][1] * list.size() > 9000:
+			continue
+		for mi: MeshInstance3D in list:
+			var k := [key[3], mi.global_position.z >= -15.5]
+			if not bakes.has(k):
+				bakes[k] = []
+			bakes[k].append([mi, packs[mi][0]])
+		groups[key] = []
+	for key: Array in bakes:
+		_bake(root, bakes[key], key[1])
 	for key: Array in groups:
 		var list: Array = groups[key]
 		if list.size() < 2:
@@ -329,7 +358,7 @@ static func _hide(mi: MeshInstance3D) -> void:
 	mi.queue_free()
 
 
-static func _bake(root: Node3D, list: Array) -> void:
+static func _bake(root: Node3D, list: Array, casts: bool) -> void:
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
@@ -375,8 +404,9 @@ static func _bake(root: Node3D, list: Array) -> void:
 	_add_merged(mesh, verts, norms, cols, c0, u1, u2, index)
 	var out := MeshInstance3D.new()
 	out.mesh = mesh
-	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	out.add_to_group("mi_klein")
+	if not casts:
+		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.add_to_group("mi_klein")
 	root.add_child(out)
 
 
