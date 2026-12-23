@@ -103,6 +103,7 @@ func _mobile(v: VBoxContainer, logo: TextureRect, row: HBoxContainer) -> void:
 	graphic.custom_minimum_size = Vector2(0, 62)
 	for b: Button in [_install, graphic]:
 		b.add_theme_font_size_override("font_size", 19)
+	Mobile.version_label(self)
 	var clock := Timer.new() # Android meldet sich manchmal erst nach ein paar Sekunden
 	clock.wait_time = 0.5
 	clock.autostart = true

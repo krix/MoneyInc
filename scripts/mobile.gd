@@ -7,6 +7,23 @@ static var on := web or OS.get_cmdline_user_args().has("--mobile")
 const SHORT_SIDE := 560 ## kurze Bildschirmseite eines Handys in Oberflächen-Einheiten
 
 
+## Stand der Browserversion als Datum mit Uhrzeit, steht auf der Startseite und im Pausenmenü
+static func version_label(parent: Control) -> void:
+	var l := Label.new()
+	l.text = "Version " + (str(JavaScriptBridge.eval("window.miVersion || ''")) if web else "am PC")
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+	parent.add_child(l)
+	var fit := func() -> void:
+		l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		l.offset_bottom = -insets(parent.get_viewport()).w - 6.0
+		l.offset_top = l.offset_bottom - 22.0
+	parent.resized.connect(fit)
+	fit.call()
+
+
 static func setup(window: Window) -> void:
 	_fit(window)
 	if not window.size_changed.is_connected(_fit):

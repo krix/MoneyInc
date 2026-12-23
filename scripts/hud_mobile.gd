@@ -63,6 +63,7 @@ func _ready() -> void:
 		_show_rate = not _show_rate
 		_rate.visible = _show_rate
 		rate.text = "Bildrate: %s" % ("An" if _show_rate else "Aus"))
+	Mobile.version_label(_menu)
 	_event.add_theme_font_size_override("font_size", 27)
 	_combo.add_theme_font_size_override("font_size", 34)
 

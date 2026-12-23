@@ -38,6 +38,9 @@ json.dump({
     "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
               {"src": "icon-rund-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
 }, open(os.path.join(OUT, "manifest.webmanifest"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+index = os.path.join(OUT, "index.html")
+page = open(index, encoding="utf-8").read()
+open(index, "w", encoding="utf-8", newline="\n").write(page.replace("@VERSION@", version))
 files = ["./"] + sorted(n for n in os.listdir(OUT) if n != "index.html")
 sw = open(os.path.join(ROOT, "web", "sw.js"), encoding="utf-8").read()
 open(os.path.join(OUT, "sw.js"), "w", encoding="utf-8", newline="\n").write(sw.replace("@VERSION@", version).replace("@FILES@", json.dumps(files)))
