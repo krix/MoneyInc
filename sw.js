@@ -1,7 +1,7 @@
 // Legt das ganze Spiel auf dem Handy ab, danach startet es auch ohne Internet.
 // Eine neue Version wird im Hintergrund geladen und beim nächsten Start benutzt.
-const NAME = 'moneyinc-20261223130759';
-const FILES = ["./", "game_20261223130759.audio.position.worklet.js", "game_20261223130759.audio.worklet.js", "game_20261223130759.js", "game_20261223130759.pck", "game_20261223130759.wasm", "icon-180.png", "icon-192.png", "icon-512.png", "icon-rund-512.png", "laden.jpg", "logo.png", "manifest.webmanifest"];
+const NAME = 'moneyinc-20261223135230';
+const FILES = ["./", "game_20261223135230.audio.position.worklet.js", "game_20261223135230.audio.worklet.js", "game_20261223135230.js", "game_20261223135230.pck", "game_20261223135230.wasm", "icon-180.png", "icon-192.png", "icon-512.png", "icon-rund-512.png", "laden.jpg", "logo.png", "manifest.webmanifest"];
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => Promise.all(FILES.map(async f => {
   const r = await fetch(f, { cache: f === './' ? 'reload' : 'default' });
   if (!r.ok) throw new Error(f + ' ' + r.status);

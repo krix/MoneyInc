@@ -46,7 +46,7 @@ canvas { display: block; outline: none; touch-action: none; }
 <div id="laden" class="voll"><img src="logo.png" alt="MoneyInc"><div>Der Schrottplatz wird aufgebaut</div><div id="lauf"><div></div></div><div id="tipp"></div></div>
 <div id="hilfe" class="voll"><div></div></div>
 <div id="start" class="voll"><img src="logo.png" alt="MoneyInc"><div id="text">MoneyInc wird geladen</div><div id="bar"><div></div></div></div>
-<script src="game_20261223130759.js"></script>
+<script src="game_20261223135230.js"></script>
 <script>
 // Ränder für Kerbe und Bedienbalken, links, oben, rechts, unten, dazu die Bildbreite
 window.miInsets = () => {
@@ -91,7 +91,7 @@ const missing = Engine.getMissingFeatures({ threads: false });
 if (missing.length) {
   fail('Dieser Browser kann das Spiel nicht anzeigen. Bitte aktualisiere ihn. (' + missing.join(', ') + ')');
 } else {
-  new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"game_20261223130759","experimentalVK":false,"fileSizes":{"game_20261223130759.pck":9881008,"game_20261223130759.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
+  new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"game_20261223135230","experimentalVK":false,"fileSizes":{"game_20261223135230.pck":9886524,"game_20261223135230.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
     onProgress: (now, all) => { if (all > 0) { bar.style.width = 100 * now / all + '%'; if (now >= all) text.textContent = 'Der Schrottplatz wird aufgebaut'; } }
   }).then(() => {
     start.style.opacity = 0;
