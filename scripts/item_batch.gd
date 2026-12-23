@@ -65,7 +65,9 @@ func _make(key: Array) -> MultiMesh:
 	mm.mesh = key[0]
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if (key[0] as Mesh).get_aabb().size.y < 0.6 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if (key[0] as Mesh).get_aabb().size.y < 0.6: # kleine Teile werfen nur in der hohen Stufe Schatten
+		mi.add_to_group("mi_klein")
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Mobile.high else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3(-200, -5, -100), Vector3(400, 60, 200))
 	if key[1]:
 		mi.material_override = Shapes.gold_material()

@@ -39,6 +39,11 @@ func _ready() -> void:
 	_full_btn.visible = false
 	_rumble_btn.visible = false
 	_menu.find_children("*", "Button", true, false)[-1].visible = false # Beenden gibt es im Browser nicht
+	var graphic := _menu_button(_full_btn.get_parent(), Mobile.quality_name(), func() -> void: pass)
+	graphic.get_parent().move_child(graphic, _full_btn.get_index())
+	graphic.pressed.connect(func() -> void:
+		Mobile.set_high(get_window(), not Mobile.high)
+		graphic.text = Mobile.quality_name())
 	_event.add_theme_font_size_override("font_size", 27)
 	_combo.add_theme_font_size_override("font_size", 34)
 
@@ -138,7 +143,7 @@ func _layout() -> void:
 	_info.position = Vector2(l + 2, t + 50)
 	_put(_pause, r - 62, t, 62, 62)
 	_order_box.position = Vector2(l, t + 114)
-	_order_box.custom_minimum_size.x = 250
+	_order_box.custom_minimum_size.x = 278
 	_goal.position = Vector2(l + 4, t + 216)
 	_goal.size = Vector2(250, 70)
 	if tall:
@@ -227,6 +232,9 @@ func refresh(delta: float) -> void:
 ## Wird es ruckelig, sinkt zuerst die Auflösung der 3D-Ansicht, dann fallen die Schatten weg. Die Schrift bleibt scharf.
 func _quality(delta: float) -> void:
 	_age += delta
+	if Mobile.high: # selbst gewählt, dann bleibt es dabei
+		_age = 0.0
+		return
 	if _age < 8.0: # beim Aufbau ruckelt es immer kurz
 		return
 	var fps := Engine.get_frames_per_second()
@@ -237,9 +245,7 @@ func _quality(delta: float) -> void:
 	_slow = 0.0
 	if Mobile.shadows and Mobile.quality < 0.8:
 		Mobile.shadows = false
-		for sun: DirectionalLight3D in main.find_children("*", "DirectionalLight3D", true, false):
-			sun.shadow_enabled = false
-			sun.light_energy = Mobile.SUN_PLAIN
+		Mobile.apply(w)
 	elif Mobile.quality > 0.55:
 		Mobile.quality -= 0.12
 		Mobile.sharpness(w)

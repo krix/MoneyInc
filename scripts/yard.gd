@@ -14,6 +14,7 @@ func _ready() -> void:
 	_decor()
 	if Mobile.on:
 		Mobile.batch_static(self, _crane)
+		Mobile.apply(get_window())
 
 
 func _process(delta: float) -> void:
@@ -53,17 +54,17 @@ func _environment() -> void:
 	sun.shadow_blur = 1.4
 	sun.directional_shadow_max_distance = 85.0
 	if Mobile.on:
-		sun.shadow_enabled = Mobile.shadows
-		sun.light_energy = 1.05 if Mobile.shadows else Mobile.SUN_PLAIN
-		env.ambient_light_energy = 0.95
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		Mobile.env = env
+		sun.add_to_group("mi_sonne") # Rest stellt Mobile.apply ein
 		sun.directional_shadow_max_distance = 60.0
 	add_child(sun)
 
 
 func _ground() -> void:
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/ground_lite.gdshader" if Mobile.on else "res://shaders/ground.gdshader")
+	m.shader = load("res://shaders/ground.gdshader")
+	if Mobile.on:
+		Mobile.ground = m
 	for t: Array in [["dirt", "dirt_albedo"], ["dirt_n", "dirt_normal"], ["conc", "concrete_albedo"], ["conc_n", "concrete_normal"], ["mask_tex", "wear_mask"]]:
 		m.set_shader_parameter(t[0], Shapes.texture(t[1]))
 	var plane := PlaneMesh.new()
@@ -111,7 +112,7 @@ func _scatter(rng: RandomNumberGenerator, mesh: Mesh, material: Material, count:
 	mi.multimesh = mm
 	mi.material_override = material
 	if Mobile.on:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.add_to_group("mi_klein")
 	add_child(mi)
 
 

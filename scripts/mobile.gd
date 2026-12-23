@@ -4,16 +4,82 @@ class_name Mobile
 
 static var web := OS.has_feature("web")
 static var on := web or OS.get_cmdline_user_args().has("--mobile")
-const SHORT_SIDE := 560 ## kurze Bildschirmseite in Oberflächen-Einheiten
+const SHORT_SIDE := 560 ## kurze Bildschirmseite eines Handys in Oberflächen-Einheiten
 
 
 static func setup(window: Window) -> void:
-	window.content_scale_size = Vector2i(SHORT_SIDE, SHORT_SIDE)
-	window.msaa_3d = Viewport.MSAA_2X
-	Engine.max_fps = 62 # mehr als 60 Bilder kosten auf schnellen Bildschirmen nur Akku
+	_fit(window)
+	if not window.size_changed.is_connected(_fit):
+		window.size_changed.connect(_fit.bind(window))
+	high = OS.get_cmdline_user_args().has("--hoch")
+	if web:
+		high = str(JavaScriptBridge.eval("localStorage.getItem('moneyinc:grafik') || ''")) == "hoch"
+	apply(window)
+
+
+## Auf Tablets und Rechnern ist mehr Platz, da darf die Oberfläche im Verhältnis kleiner sein.
+static func _fit(window: Window) -> void:
+	var side := float(mini(window.size.x, window.size.y))
+	if web:
+		side /= maxf(0.5, float(JavaScriptBridge.eval("window.devicePixelRatio || 1")))
+		side = clampf(side * 0.75, SHORT_SIDE, 900.0)
+	else:
+		side = SHORT_SIDE
+	var units := Vector2i(int(side), int(side))
+	if window.content_scale_size != units:
+		window.content_scale_size = units
+
+
+# ---------------------------------------------------------------- Grafikstufe
+## Hoch ist für starke Rechner: volle Auflösung, Shader mit Relief, weiche Schatten, Leuchten. Umschalten geht im laufenden Spiel.
+static var high := false
+static var env: Environment
+static var ground: ShaderMaterial
+
+
+static func set_high(window: Window, value: bool) -> void:
+	high = value
+	quality = 1.0 # Automatisch fängt wieder oben an
+	shadows = true
+	if web:
+		JavaScriptBridge.eval("localStorage.setItem('moneyinc:grafik', '%s')" % ("hoch" if high else "auto"))
+	apply(window)
+
+
+static func quality_name() -> String:
+	return "Grafik: Hoch" if high else "Grafik: Automatisch"
+
+
+static func apply(window: Window) -> void:
+	window.msaa_3d = Viewport.MSAA_4X if high else Viewport.MSAA_2X
+	Engine.max_fps = 0 if high else 62 # mehr als 60 Bilder kosten auf schnellen Bildschirmen nur Akku
 	sharpness(window)
-	RenderingServer.directional_shadow_atlas_set_size(2048, true)
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	RenderingServer.directional_shadow_atlas_set_size(4096 if high else 2048, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if high else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	if _lite:
+		_dress_lite()
+	if ground:
+		ground.shader = load("res://shaders/ground.gdshader" if high else "res://shaders/ground_lite.gdshader")
+	if env:
+		env.glow_enabled = high
+		# Licht wie am PC: wärmer und kräftiger. Automatisch bleibt heller, das liest sich auf kleinen Bildschirmen besser.
+		env.ambient_light_energy = 0.7 if high else 0.95
+		env.adjustment_saturation = 1.05 if high else 1.12
+		(env.sky.sky_material as ProceduralSkyMaterial).sky_top_color = Color(0.40, 0.42, 0.50) if high else Color(0.30, 0.45, 0.68)
+	var tree := window.get_tree()
+	for sun: DirectionalLight3D in tree.get_nodes_in_group("mi_sonne"):
+		sun.shadow_enabled = shadows
+		sun.light_energy = 0.8 if high else 1.05 if shadows else SUN_PLAIN
+		sun.light_color = Color(1.0, 0.82, 0.63) if high else Color(1.0, 0.85, 0.66)
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if high else DirectionalLight3D.SHADOW_ORTHOGONAL
+	for g: GeometryInstance3D in tree.get_nodes_in_group("mi_klein"): # Schatten von Kleinteilen
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if high else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func _dress_lite() -> void:
+	_lite.shader = load("res://shaders/worn_merged_hoch.gdshader" if high else "res://shaders/worn_merged.gdshader")
+	_lite.set_shader_parameter("mask_tex", Shapes.texture("wear_mask"))
+	_lite.set_shader_parameter("normal_tex", Shapes.texture("wear_normal"))
 
 
 ## Handys haben sehr viele Bildpunkte. Die 3D-Ansicht rechnet höchstens etwa 1,5 Millionen davon.
@@ -23,7 +89,7 @@ static var shadows := true ## fällt auf schwachen Handys weg
 
 
 static func sharpness(window: Window) -> void:
-	window.scaling_3d_scale = clampf(sqrt(1.5e6 / maxf(1.0, float(window.size.x) * window.size.y)), 0.4, 1.0) * quality
+	window.scaling_3d_scale = 1.0 if high else clampf(sqrt(1.5e6 / maxf(1.0, float(window.size.x) * window.size.y)), 0.4, 1.0) * quality
 
 
 static func portrait(size: Vector2) -> bool:
@@ -310,6 +376,7 @@ static func _bake(root: Node3D, list: Array) -> void:
 	var out := MeshInstance3D.new()
 	out.mesh = mesh
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.add_to_group("mi_klein")
 	root.add_child(out)
 
 
@@ -340,7 +407,6 @@ static func _add_merged(mesh: ArrayMesh, verts: PackedVector3Array, norms: Packe
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	if _lite == null:
 		_lite = ShaderMaterial.new()
-		_lite.shader = load("res://shaders/worn_merged.gdshader")
-		_lite.set_shader_parameter("mask_tex", Shapes.texture("wear_mask"))
+		_dress_lite()
 	mesh.surface_set_material(0, _lite)
 	_read[[mesh.get_rid(), 0]] = out

@@ -87,11 +87,22 @@ func _mobile(v: VBoxContainer, logo: TextureRect, row: HBoxContainer) -> void:
 		b.clip_text = true
 		if b in _deletes:
 			b.custom_minimum_size.x = 104
-	_install = _button(v, "App installieren", func() -> void: JavaScriptBridge.eval("window.miInstall()"))
+	var low := HBoxContainer.new()
+	low.add_theme_constant_override("separation", 10)
+	v.add_child(low)
+	_install = _button(low, "App installieren", func() -> void: JavaScriptBridge.eval("window.miInstall()"))
 	_install.focus_mode = Control.FOCUS_NONE
 	_install.custom_minimum_size = Vector2(0, 62)
 	(_install.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = Color(0.16, 0.55, 0.28, 0.95)
 	_install.visible = Mobile.can_install()
+	var graphic := _button(low, Mobile.quality_name(), func() -> void: pass)
+	graphic.pressed.connect(func() -> void:
+		Mobile.set_high(get_window(), not Mobile.high)
+		graphic.text = Mobile.quality_name())
+	graphic.focus_mode = Control.FOCUS_NONE
+	graphic.custom_minimum_size = Vector2(0, 62)
+	for b: Button in [_install, graphic]:
+		b.add_theme_font_size_override("font_size", 19)
 	var clock := Timer.new() # Android meldet sich manchmal erst nach ein paar Sekunden
 	clock.wait_time = 0.5
 	clock.autostart = true

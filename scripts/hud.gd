@@ -257,6 +257,8 @@ func refresh(delta: float) -> void:
 		lines.append("Verkauf bringt +%d Anteile" % gain)
 	_company.text = "Firmenbüro (%s)" % Pad.key(JOY_BUTTON_Y, "F") + ("" if lines.is_empty() else "\n" + "\n".join(lines))
 	_goal.text = "" if _current_tip() != "" else "Ziel: " + _next_goal()
+	_order_box.reset_size()
+	_goal.position.y = _order_box.position.y + maxf(102.0 if Mobile.on else 118.0, _order_box.size.y + 6.0) # große Beträge brauchen eine Zeile mehr
 	_toast_left -= delta
 	if _toast_left <= 0.0 and not _toasts.is_empty():
 		_toast.text = _toasts.pop_front()

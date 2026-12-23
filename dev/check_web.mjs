@@ -1,4 +1,4 @@
-// Prüft die fertige Handyversion in Chrome: node dev/check_web.mjs <Adresse> <Bilderordner> [--drossel=4] [--iphone] [--stand=dev/spaet.json]
+// Prüft die fertige Handyversion in Chrome: node dev/check_web.mjs <Adresse> <Bilderordner> [--drossel=4] [--iphone] [--hoch] [--stand=dev/spaet.json]
 // Eigenes leeres Profil, echte Fingerereignisse, hochkant und quer, Speichern, Neuladen, offline.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,6 +7,7 @@ import { join } from 'node:path';
 const [url, out, ...opt] = process.argv.slice(2);
 const ios = opt.includes('--iphone');
 const stand = opt.find(o => o.startsWith('--stand='))?.slice(8); // Spielstand vorgeben, etwa dev/spaet.json
+const high = opt.includes('--hoch'); // Grafik auf Hoch, dazu ein großer Bildschirm
 const slow = +(opt.find(o => o.startsWith('--drossel=')) || '=1').split('=')[1];
 const chrome = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const profile = mkdtempSync(join(tmpdir(), 'moneyinc-'));
@@ -55,7 +56,11 @@ try {
   if (slow > 1) await send('Emulation.setCPUThrottlingRate', { rate: slow });
   await wait(1500); await shot('titel');
   check(await js('miCanInstall()'), 'Installieren wird angeboten');
-  await tap(200, 655); await wait(300);
+  const graphic = () => js('localStorage.getItem("moneyinc:grafik")');
+  await tap(300, 655); await wait(400);
+  check(await graphic() === 'hoch', 'Grafik lässt sich auf Hoch stellen'); await shot('titel_hoch');
+  if (!high) { await tap(300, 655); await wait(400); check(await graphic() === 'auto', 'und zurück auf Automatisch'); }
+  await tap(110, 655); await wait(300);
   if (ios) {
     check(await js('document.getElementById("hilfe").classList.contains("an")'), 'Knopf „App installieren“ öffnet die Anleitung');
     await full('hilfe');
@@ -73,10 +78,17 @@ try {
   await js('window.miHidden()');
   let s = await save();
   check(!!s, 'Spielstand liegt im Browser'); console.log('       gespeichert:', JSON.stringify(s).slice(0, 260));
-  await tap(200, 397);
+  const before = await graphic();
+  await tap(200, 397); check(await graphic() !== before, 'Pausenmenü schaltet die Grafik um');
+  await wait(600); await tap(200, 397); check(await graphic() === before, 'und wieder zurück');
+  await tap(200, 347); // Weiter
   await size(892, 412); await wait(1500);
   console.log('       quer:', await fps(3)); await shot('quer');
   check(await js('innerWidth>innerHeight && document.getElementById("canvas").width>document.getElementById("canvas").height'), 'Drehen passt das Bild an');
+  if (high) {
+    await send('Emulation.setDeviceMetricsOverride', { width: 2560, height: 1440, deviceScaleFactor: 1, mobile: false });
+    await wait(2500); console.log('       großer Bildschirm:', await js('document.getElementById("canvas").width+"x"+document.getElementById("canvas").height'), await fps(3)); await shot('gross');
+  }
   // fertig abgelegt? dann ohne Netz neu laden
   let ready = false;
   for (let i = 0; i < 60 && !ready; i++) { ready = await js('navigator.serviceWorker.getRegistration().then(r=>!!(r&&r.active))'); await wait(500); }
@@ -87,6 +99,7 @@ try {
   check(await started(), 'startet ohne Internet');
   await wait(1500); await shot('offline');
   check(!!(await save()), 'Spielstand übersteht das Neuladen');
+  check(await graphic() === (high ? 'hoch' : 'auto'), 'Grafikstufe übersteht das Neuladen');
   const inst = await send('Page.getInstallabilityErrors');
   check(inst.installabilityErrors.length === 0, 'als App installierbar ' + JSON.stringify(inst.installabilityErrors));
   if (log.length) console.log('Konsole:\n' + [...new Set(log)].slice(0, 12).join('\n'));
