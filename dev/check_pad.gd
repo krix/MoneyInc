@@ -67,6 +67,7 @@ func _ready() -> void:
 	await _tap(JOY_BUTTON_A)
 	await _wait(6)
 	_check("A gibt Turbo", main.turbo_wait > 0.0 and p.velocity.length() > 8.0)
+	print("  Ladung vor dem Puls %d/%d" % [p.cargo.size() + p.incoming, Game.capacity()])
 	await _tap(JOY_BUTTON_B)
 	_check("B löst Magnetpuls aus", main.pulse_wait > 0.0)
 	await _wait(5)

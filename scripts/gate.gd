@@ -19,10 +19,10 @@ func setup(p_index: int) -> void:
 	_label = Shapes.label(self, "", Vector3(-3.4 * side, 2.4, 0), 52, Color(1.0, 0.87, 0.45))
 
 
-func tick(player_pos: Vector3, delta: float) -> void:
+func tick(spots: Array[Vector3], delta: float) -> void:
 	if Game.zones_open[index]:
 		return
-	update_zone(player_pos, delta)
+	update_zone(spots, delta)
 	var z: Dictionary = Game.ZONES[index]
 	if Game.zone_locked(index):
 		_label.text = "%s\nab %d Anteilen (du: %d)" % [z["name"], z["shares"], Game.shares]

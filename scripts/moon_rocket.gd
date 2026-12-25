@@ -47,11 +47,11 @@ func _show_parts() -> void:
 		_stages[i].position.y = 0.0
 
 
-func tick(player_pos: Vector3, delta: float) -> void:
+func tick(spots: Array[Vector3], delta: float) -> void:
 	if _flying:
 		_fly(delta)
 		return
-	update_zone(player_pos, delta)
+	update_zone(spots, delta)
 	if Game.rocket_parts >= Game.ROCKET_PARTS.size():
 		_label.text = "Startklar!\nHierher zum Zünden"
 		if active:

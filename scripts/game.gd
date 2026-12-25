@@ -139,6 +139,7 @@ var just_sold := false     ## nach dem Verkauf öffnet sich das Büro von selbst
 var offline_gain := 0.0    ## beim Laden gutgeschrieben, einmal anzeigen
 var tutorial_step := 0
 var price_boost := 1.0     ## gesetzt vom Ereignis "Preisrausch"
+var coop := false          ## zwei Spieler an einem PC, gemeinsame Firma; Spielstände gelten für beide Modi
 var save_path := ""        ## leer = Titelbildschirm, dann wird nichts gespeichert
 var _autosave := 0.0
 var _announced := {}
@@ -174,6 +175,22 @@ func start_slot(slot: int) -> void:
 		var c := ConfigFile.new()
 		c.load(Pad.CONFIG)
 		c.set_value("game", "slot", slot)
+		c.save(Pad.CONFIG)
+
+
+## Zuletzt gewählter Modus, allein oder zu zweit.
+func load_mode() -> void:
+	var c := ConfigFile.new()
+	if not testing() and c.load(Pad.CONFIG) == OK:
+		coop = bool(c.get_value("game", "coop", false))
+
+
+func set_mode(two: bool) -> void:
+	coop = two
+	if not testing():
+		var c := ConfigFile.new()
+		c.load(Pad.CONFIG)
+		c.set_value("game", "coop", two)
 		c.save(Pad.CONFIG)
 
 
@@ -480,9 +497,9 @@ func buy(id: String) -> bool:
 	return true
 
 
-## Preis des nächsten Fahrzeugs. Beim Firmenverkauf werden alle Fahrzeuge mitverkauft.
+## Preis des nächsten Fahrzeugs, im Koop gleich für zwei. Beim Firmenverkauf werden alle Fahrzeuge mitverkauft.
 func vehicle_cost() -> float:
-	return roundf(float(VEHICLES[mini(vehicle + 1, MAGNET)]["cost"]) * (1.0 - 0.2 * mini(perk("fleet"), 3)))
+	return roundf(float(VEHICLES[mini(vehicle + 1, MAGNET)]["cost"]) * (1.0 - 0.2 * mini(perk("fleet"), 3)) * (2.0 if coop else 1.0))
 
 
 ## Zahlt auf das nächste Fahrzeug ein, solange man davor steht.
@@ -490,7 +507,7 @@ func pay_vehicle(delta: float) -> void:
 	if vehicle >= MAGNET:
 		return
 	var price := vehicle_cost()
-	var part := minf(minf(money, price * delta / 1.2), price - vehicle_paid)
+	var part := clampf(price - vehicle_paid, 0.0, minf(money, price * delta / 1.2)) # im Koop angezahlt, allein weitergespielt: kann schon reichen
 	money -= part
 	vehicle_paid += part
 	if vehicle_paid < price - 0.01:

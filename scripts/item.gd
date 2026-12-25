@@ -9,6 +9,7 @@ var value := 1.0
 var golden := false
 var cube := false
 var zone := -1       ## Gebiet, in dem das Teil zählt
+var taker := 0       ## Spieler, zu dem das Teil fliegt
 var claimed := false ## eine Drohne ist unterwegs
 var state := State.FALLING
 var vel := Vector3.ZERO

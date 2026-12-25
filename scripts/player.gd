@@ -3,6 +3,26 @@ extends Node3D
 ## Die Spielfigur in vier Stufen (zu Fuß, Schubkarre, Gabelstapler, Magnetfahrzeug): Steuerung, Ladung und Stapel.
 
 const SLOT := 0.42
+const COLORS: Array[Color] = [Color(0.4, 0.85, 1.0), Color(1.0, 0.62, 0.2)] ## Erkennungsfarbe je Spieler
+var split: SplitView           ## nur im Koop
+var index := 0                 ## 0 = Spieler 1, 1 = Spieler 2 im Koop
+var turbo_wait := 0.0
+var pulse_wait := 0.0
+var over_left := Game.OVER_TIME ## Restzeit einer überladenen Fuhre
+var pick_wait := 0.0
+var heavy_wait := 0.0
+var feed_wait := 0.0
+var sell_wait := 0.0
+var sell_streak := 0
+var sell_sum := 0.0
+var unloading := false
+var full_warned := false
+var raw_warned := false
+var focus := Vector3.ZERO      ## Blickpunkt der Kamera
+var rocket_view := 0.0
+var pulse_ring: MeshInstance3D
+var pulse_mat: StandardMaterial3D
+var pulse_t := 1.0
 var velocity := Vector3.ZERO
 var cargo: Array[Item] = []
 var incoming := 0              ## Teile, die gerade zum Magneten fliegen
@@ -22,6 +42,7 @@ var _magnet: Node3D
 var _wheels: Array[Node3D] = []
 var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
+var _tag: Label3D
 var _lean := Vector3.ZERO
 var _time := 0.0
 var _pulse := 0.0
@@ -46,6 +67,10 @@ func _ready() -> void:
 	_ring = Shapes.add(self, Shapes.torus(0.975, 1.0), _ring_mat, Vector3(0, 0.05, 0))
 	(_ring.mesh as TorusMesh).rings = 64
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if Game.coop: # farbiger Bodenring und Nummer, damit jeder sich wiederfindet
+		var mark := Shapes.add(self, Shapes.torus(0.82, 0.95), Shapes.mat(COLORS[index], 0, 0.5, 1.6), Vector3(0, 0.04, 0))
+		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_tag = Shapes.label(self, str(index + 1), Vector3(0, 2.9, 0), 72, COLORS[index])
 
 
 ## Baut das Modell der aktuellen Stufe auf; die Ladung bleibt erhalten.
@@ -200,8 +225,11 @@ func _process(delta: float) -> void:
 	_magnet.scale = Vector3.ONE * (1.0 + _pulse * 0.25)
 	_ring.scale = Vector3(Game.magnet_range(), 1.0, Game.magnet_range())
 	var full := free_slots() <= 0
-	_ring_mat.albedo_color = Color(1, 0.35, 0.25, 0.55) if full else Color(0.4, 0.85, 1.0, 0.35 + 0.1 * sin(_time * 4.0))
+	_ring_mat.albedo_color = Color(1, 0.35, 0.25, 0.55) if full else Color(COLORS[index], 0.35 + 0.1 * sin(_time * 4.0))
 	_update_stack(delta)
+	if _tag: # über dem Stapel bleiben
+		var layers := ceili(mini(cargo.size(), 216) / float(_grid.x * _grid.y))
+		_tag.position.y = lerpf(_tag.position.y, maxf(2.6, _bed.position.y + 0.36 * layers + 0.7), 1.0 - exp(-6.0 * delta))
 
 
 ## Holt die Figur zurück, wenn ein Wrack oder Hindernis sie durch den Zaun geschoben hat.
@@ -269,12 +297,17 @@ func _wish_dir() -> Vector3:
 	if cam == null:
 		return Vector3.ZERO
 	var v := Vector2.ZERO
-	v.x = float(_down(KEY_D, KEY_RIGHT)) - float(_down(KEY_A, KEY_LEFT))
-	v.y = float(_down(KEY_S, KEY_DOWN)) - float(_down(KEY_W, KEY_UP))
+	if Pad.shared_keyboard(): # links WASD, rechts die Pfeiltasten
+		var k: Array = [[KEY_D, KEY_A, KEY_S, KEY_W], [KEY_RIGHT, KEY_LEFT, KEY_DOWN, KEY_UP]][index]
+		v.x = float(_down(k[0], k[0])) - float(_down(k[1], k[1]))
+		v.y = float(_down(k[2], k[2])) - float(_down(k[3], k[3]))
+	elif Pad.keyboard_seat() == index:
+		v.x = float(_down(KEY_D, KEY_RIGHT)) - float(_down(KEY_A, KEY_LEFT))
+		v.y = float(_down(KEY_S, KEY_DOWN)) - float(_down(KEY_W, KEY_UP))
 	if v != Vector2.ZERO:
 		v = v.normalized()
 	else:
-		v = Pad.stick()
+		v = Pad.stick(index)
 	if v == Vector2.ZERO:
 		v = touch_dir
 	if v != Vector2.ZERO:
@@ -283,6 +316,9 @@ func _wish_dir() -> Vector3:
 		return right * v.x - fwd * v.y
 	if mouse_drive:
 		var mp := get_viewport().get_mouse_position()
+		if split:
+			cam = split.camera_of(index)
+			mp = split.to_view(index, mp)
 		var hit: Variant = Plane(Vector3.UP, 0.0).intersects_ray(cam.project_ray_origin(mp), cam.project_ray_normal(mp))
 		if hit != null:
 			var to: Vector3 = hit - position

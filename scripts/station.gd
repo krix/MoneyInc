@@ -7,7 +7,8 @@ var active := false
 var paying := false       ## Spieler hat auf der Fläche angehalten
 var locked := false       ## nach einem Kauf: erst verlassen und wiederkommen
 var _stay := 0.0
-var _last := Vector3.ZERO
+var _last: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _inside: Array[bool] = [false, false] ## je Spieler
 var zone_offset := Vector3.ZERO
 var _zone_mat: StandardMaterial3D
 var _color := Color.WHITE
@@ -32,13 +33,22 @@ func zone_center() -> Vector3:
 	return position + zone_offset
 
 
-func update_zone(player_pos: Vector3, delta: float) -> void:
-	var d := player_pos - zone_center()
-	d.y = 0
-	active = d.length() < radius
+## Steht dieser Spieler auf der Fläche?
+func holds(index: int) -> bool:
+	return _inside[index]
+
+
+func update_zone(spots: Array[Vector3], delta: float) -> void:
+	active = false
+	var still := false
+	for i in spots.size():
+		var d := spots[i] - zone_center()
+		d.y = 0
+		_inside[i] = d.length() < radius
+		active = active or _inside[i]
+		still = still or _inside[i] and spots[i].distance_to(_last[i]) < 1.5 * delta
+		_last[i] = spots[i]
 	# Nur wer anhält, zahlt: im Vorbeifahren soll kein Geld verschwinden
-	var still := player_pos.distance_to(_last) < 1.5 * delta
-	_last = player_pos
 	_stay = _stay + delta if active and (still or paying) else 0.0
 	if not active:
 		locked = false

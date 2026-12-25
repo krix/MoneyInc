@@ -27,12 +27,12 @@ func refresh() -> void:
 		_show = Shapes.model(self, MODELS[Game.vehicle + 1], Vector3(0, 0, 0.3), Vector3(0, -130, 0))
 
 
-func tick(player_pos: Vector3, delta: float) -> void:
+func tick(spots: Array[Vector3], delta: float) -> void:
 	if not visible:
 		return
-	update_zone(player_pos, delta)
+	update_zone(spots, delta)
 	var v: Dictionary = Game.VEHICLES[Game.vehicle + 1]
-	_label.text = "%s\n%s" % [v["name"], Game.format_money(ceilf(Game.vehicle_cost() - Game.vehicle_paid))]
+	_label.text = "%s\n%s" % [("2 x " if Game.coop else "") + v["name"], Game.format_money(ceilf(maxf(0.0, Game.vehicle_cost() - Game.vehicle_paid)))]
 	if paying and Game.money > 0.0:
 		if Engine.get_process_frames() % 5 == 0:
 			Sfx.play("cash", 0.7 + Game.vehicle_paid / Game.vehicle_cost(), -16)

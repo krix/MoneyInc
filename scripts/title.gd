@@ -12,6 +12,7 @@ var _full: Button
 var _hint: Label
 var _starting := false
 var _install: Button
+var _mode: Button         ## allein oder zu zweit
 
 
 func _ready() -> void:
@@ -23,6 +24,8 @@ func _ready() -> void:
 		get_window().mode = Window.MODE_FULLSCREEN # die Exe startet im Vollbild, F11 schaltet um
 	Game.first_start = false
 	get_window().title = "MoneyInc"
+	if Game.coop:
+		Pad.end_coop()
 	if Mobile.on:
 		Mobile.setup(get_window())
 	_picture = TextureRect.new()
@@ -56,6 +59,9 @@ func _ready() -> void:
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.custom_minimum_size = Vector2(0, 270)
 	v.add_child(logo)
+	if not Mobile.on:
+		Game.load_mode()
+		_mode = _button(v, "", _toggle_mode)
 	for i in Game.SLOTS:
 		_make_slot(v, i + 1)
 	var row := HBoxContainer.new()
@@ -168,6 +174,9 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 
 
 func _refresh() -> void:
+	if _mode:
+		_mode.text = "Modus: Zu zweit an diesem PC" if Game.coop else "Modus: Allein"
+		_mode.add_theme_color_override("font_color", Player.COLORS[1] if Game.coop else Color.WHITE)
 	for i in Game.SLOTS:
 		var s := Game.slot_info(i + 1)
 		_deletes[i].visible = not s.is_empty()
@@ -182,6 +191,11 @@ func _refresh() -> void:
 				_slots[i].text = _slots[i].text.replace(" gespielt", "").replace("   ", "  ")
 
 
+func _toggle_mode() -> void:
+	Game.set_mode(not Game.coop)
+	_refresh()
+
+
 func _on_device() -> void:
 	_full.text = "Vollbild an/aus" if Pad.active else "Vollbild an/aus (F11)"
 	_hint.text = "%s: auswählen    Steuerkreuz: wechseln" % Pad.key(JOY_BUTTON_A, "") if Pad.active else "Klicken oder mit Pfeiltasten und Enter wählen"
@@ -194,6 +208,8 @@ func _start(slot: int) -> void:
 		return
 	_starting = true
 	Game.start_slot(slot)
+	if Game.coop:
+		Pad.begin_coop()
 	Sfx.play("upgrade", 1.0, -8)
 	if Mobile.web:
 		Mobile.change_scene(get_tree(), "res://scenes/main.tscn")

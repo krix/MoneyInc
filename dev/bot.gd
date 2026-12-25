@@ -4,6 +4,7 @@ extends Node
 ## Nutzt einen eigenen Spielstand (test_save_PID.json), nie den echten.
 
 var main: Node
+var who := 0              ## Spieler; der zweite sammelt und liefert nur, kaufen und melden macht der erste
 static var t := 0.0
 static var run_start := 0.0
 static var started := false
@@ -58,6 +59,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if who > 0:
+		_drive(delta)
+		_route()
+		return
 	if int(t / 60.0) != int((t + delta) / 60.0):
 		print("  min %2d  %s  %s/s  kaeufe %d" % [(t + delta) / 60.0, Game.format_money(Game.run_earned), Game.format_money(main.income), buys])
 	t += delta
@@ -139,12 +144,12 @@ func _buy() -> void:
 
 
 func _drive(delta: float) -> void:
-	var p: Player = main.player
+	var p: Player = main.players[who]
 	var g := _next_gate()
 	if saving and Game.money >= Game.ZONES[g]["cost"] - Game.zones_paid[g] and mode != "gate":
 		mode = "gate"
 	if p.has_kind(false) and p.cargo.size() > Game.capacity() / 2:
-		main.use_pulse()
+		main.use_pulse(true, p)
 	var st: Dictionary = main.station_near(p.position)
 	if Game.zones_open[3] and mode == "collect" and Game.rocket_parts < 5 and Game.money > Game.rocket_cost() - Game.rocket_paid:
 		mode = "rocket"
@@ -156,7 +161,8 @@ func _drive(delta: float) -> void:
 		mode = "collect"
 	if Game.vehicle != seen_vehicle:
 		seen_vehicle = Game.vehicle
-		print("t=%4d  FAHRZEUG %s  (Umsatz %s)" % [t, Game.VEHICLES[Game.vehicle]["name"], Game.format_money(Game.run_earned)])
+		if who == 0:
+			print("t=%4d  FAHRZEUG %s  (Umsatz %s)" % [t, Game.VEHICLES[Game.vehicle]["name"], Game.format_money(Game.run_earned)])
 		last_buy = t
 	match mode:
 		"garage":
@@ -195,13 +201,13 @@ func _drive(delta: float) -> void:
 					if w.alive and w.zone == _zone() and w.hp / Game.ram_damage() < 25.0:
 						p.bot_target = w.position
 						if p.position.distance_to(w.position) < 6.0:
-							main.use_turbo()
+							main.use_turbo(p)
 						break
 				if ram_time > 14.0:
 					ram_time = 0.0
 		"press":
 			p.bot_target = st["press"].position + Vector3(2.2, 0, 2.4)
-			main.use_turbo()
+			main.use_turbo(p)
 			if not p.has_kind(false) and p.lifted == null:
 				mode = "collect" if st["belt"] else "cubes"
 				wait = 0.0
@@ -237,7 +243,7 @@ func _nearest(cubes: bool) -> Variant:
 	var id := 0
 	for it: Item in main.items:
 		if it.is_cube() == cubes and it.state == Item.State.GROUND and (cubes or rect.has_point(Vector2(it.position.x, it.position.z))):
-			var d: float = it.position.distance_to(main.player.position)
+			var d: float = it.position.distance_to(main.players[who].position)
 			# durchs Tor statt gegen den Zaun
 			if d < bd and _skip.get(it.get_instance_id(), 0.0) < t:
 				bd = d
@@ -253,7 +259,7 @@ func _nearest(cubes: bool) -> Variant:
 
 ## Wegpunkte durch die Tore, wenn Ziel und Fahrzeug in verschiedenen Gebieten sind.
 func _route() -> void:
-	var p: Player = main.player
+	var p: Player = main.players[who]
 	if p.bot_target == null:
 		return
 	var gates: Array[float] = [20.6, 53.6, -20.6, -53.6]
