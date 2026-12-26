@@ -1,6 +1,7 @@
 extends Node
 ## Spielt eine Szene für das Gameplay-Video, gesteuert vom Testfahrer.
-## Aufruf: godot --path . --resolution 1920x1080 --write-movie X.avi res://dev/video.tscn -- --test --szene=koop --seconds=20
+## Aufruf: godot --path . --write-movie X.avi res://dev/video.tscn -- --test --szene=koop --seconds=20
+## Für Full HD vorher eine override.cfg mit viewport_width=1920 und viewport_height=1080 anlegen, danach wieder löschen.
 ## Nutzt wegen --test einen eigenen Spielstand, nie den echten.
 
 class Driver extends "res://dev/bot.gd":
@@ -20,6 +21,7 @@ var main: Node3D
 
 
 func _ready() -> void:
+	get_window().content_scale_size = Vector2i(1600, 900) # Anzeige bleibt gleich groß, auch bei Aufnahme in Full HD
 	if not Game.testing():
 		push_error("Nur mit --test starten")
 		get_tree().quit(1)
